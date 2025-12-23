@@ -19,7 +19,7 @@ const CustomerCart = () => {
     postalCode: '',
     phone: ''
   })
-  const [cashOnDelivery, setCashOnDelivery] = useState(false)
+  const [paymentMethod, setPaymentMethod] = useState('COD') // 'COD' or 'ONLINE'
 
   // Helper function to get the correct image URL
   const getProductImageUrl = (item) => {
@@ -28,7 +28,7 @@ const CustomerCart = () => {
       if (item.imageUrl.startsWith('/uploads/')) {
         return `${import.meta.env.VITE_API_URL || 'http://localhost:8081'}${item.imageUrl}`
       }
-      
+
       // Check if it's a stored uploaded image
       if (item.imageUrl.startsWith('/images/products/')) {
         const filename = item.imageUrl.split('/').pop()
@@ -43,7 +43,7 @@ const CustomerCart = () => {
           return storedImage
         }
       }
-      
+
       // For base64 images, check if it's valid
       if (item.imageUrl.startsWith('data:')) {
         // If it's the shortened "data:image/..." from backend, use default image
@@ -64,11 +64,11 @@ const CustomerCart = () => {
           return item.imageUrl
         }
       }
-      
+
       // For other images, return directly
       return item.imageUrl
     }
-    
+
     // If no imageUrl, use default
     return "https://images.unsplash.com/photo-1554118811-1e0d58224f24?ixlib=rb-1.2.1&auto=format&fit=crop&w=400&q=80"
   }
@@ -93,7 +93,7 @@ const CustomerCart = () => {
           imageUrl: "https://images.unsplash.com/photo-1554118811-1e0d58224f24?ixlib=rb-1.2.1&auto=format&fit=crop&w=400&q=80"
         },
         {
-          id: '2', 
+          id: '2',
           name: 'Test Sandwich',
           price: 6.99,
           quantity: 1,
@@ -107,13 +107,14 @@ const CustomerCart = () => {
 
   const loadUserData = async () => {
     try {
-      // const user = await authService.getCurrentUser()
-      // setUserData(user)
-      // Load saved address if exists
-      // if (user.address) {
-      //   setAddressData(user.address)
-      // }
-      console.log('User data loading bypassed for testing')
+      const user = authService.getCurrentUser()
+      if (user) {
+        setUserData(user)
+        // Load saved address if exists
+        if (user.address) {
+          setAddressData(user.address)
+        }
+      }
     } catch (error) {
       console.error('Failed to load user data:', error)
     }
@@ -124,8 +125,8 @@ const CustomerCart = () => {
       removeFromCart(productId)
       return
     }
-    
-    const newCart = cart.map(item => 
+
+    const newCart = cart.map(item =>
       item.id === productId ? { ...item, quantity: newQuantity } : item
     )
     setCart(newCart)
@@ -144,14 +145,14 @@ const CustomerCart = () => {
 
   const handleAddressSubmit = async (e) => {
     e.preventDefault()
-    
+
     try {
       // Save address to user profile
-      // await authService.updateProfile({ address: addressData })
+      await authService.updateProfile({ address: addressData })
       toast.success('Address saved successfully!')
       setShowAddressForm(false)
-      // Set userData manually for testing
-      setUserData({ address: addressData })
+      // Update local state with the new address from form data
+      setUserData(prev => ({ ...prev, address: addressData }))
     } catch (error) {
       console.error('Failed to save address:', error)
       toast.error('Failed to save address')
@@ -165,44 +166,52 @@ const CustomerCart = () => {
       return
     }
 
-    if (!cashOnDelivery) {
-      toast.error('Please select Cash on Delivery')
+    if (paymentMethod === 'ONLINE') {
+      // Redirect to dedicated online checkout page with cart data
+      localStorage.setItem('selectedAddress', JSON.stringify(userData.address))
+      navigate('/checkout/payment')
+      return
+    }
+
+    // Validate COD selection
+    if (paymentMethod !== 'COD') {
+      toast.error('Please select a payment method')
       return
     }
 
     setLoading(true)
-    
+
     try {
-      const currentUser = JSON.parse(localStorage.getItem('user')) || 
-                          JSON.parse(localStorage.getItem('currentUser')) || 
-                          { id: 'default-user' }
-      
+      const currentUser = JSON.parse(localStorage.getItem('user')) ||
+        JSON.parse(localStorage.getItem('currentUser')) ||
+        { id: 'default-user' }
+
       const orderData = {
         items: cart.map(item => ({
           productId: item.id,
           quantity: item.quantity
         })),
-        notes: `Delivery to: ${userData.address}`,
+        notes: `Delivery to: ${userData.address.houseNumber}, ${userData.address.street}, ${userData.address.city}, ${userData.address.state} ${userData.address.postalCode}. Phone: ${userData.address.phone}`,
         tableBookingId: null
       }
 
       const response = await orderService.createOrder(orderData)
-      
+
       // Handle different response formats
       let order = response
       if (response.data) {
         order = response.data
       }
-      
+
       // Clear cart
       setCart([])
       localStorage.removeItem('cart')
-      
+
       toast.success(`Order placed successfully! Order #${order.id || 'Created'}`)
       navigate('/dashboard/customer/orders')
     } catch (error) {
       console.error('Failed to place order:', error)
-      
+
       // Handle specific error messages from backend
       let errorMessage = 'Failed to place order'
       if (error.response) {
@@ -215,13 +224,14 @@ const CustomerCart = () => {
       } else if (error.message) {
         errorMessage = error.message
       }
-      
+
       toast.error(errorMessage)
     } finally {
       setLoading(false)
     }
   }
 
+  // Show empty cart screen
   if (cart.length === 0) {
     return (
       <div className="min-h-screen bg-gray-50">
@@ -243,7 +253,9 @@ const CustomerCart = () => {
     )
   }
 
+  // ---------- MAIN RENDER ----------
   return (
+
     <div className="min-h-screen bg-gray-50">
       <div className="max-w-4xl mx-auto px-4 py-8">
         <h1 className="text-3xl font-bold text-gray-900 mb-8">Shopping Cart</h1>
@@ -323,7 +335,7 @@ const CustomerCart = () => {
                   {userData?.address ? 'Edit' : 'Add'} Address
                 </button>
               </div>
-              
+
               {userData?.address && !showAddressForm && (
                 <div className="text-sm text-gray-600">
                   <p>{userData.address.houseNumber}, {userData.address.street}</p>
@@ -339,7 +351,7 @@ const CustomerCart = () => {
                       type="text"
                       placeholder="House Number"
                       value={addressData.houseNumber}
-                      onChange={(e) => setAddressData({...addressData, houseNumber: e.target.value})}
+                      onChange={(e) => setAddressData({ ...addressData, houseNumber: e.target.value })}
                       className="px-3 py-2 border rounded-lg"
                       required
                     />
@@ -347,7 +359,7 @@ const CustomerCart = () => {
                       type="text"
                       placeholder="Street"
                       value={addressData.street}
-                      onChange={(e) => setAddressData({...addressData, street: e.target.value})}
+                      onChange={(e) => setAddressData({ ...addressData, street: e.target.value })}
                       className="px-3 py-2 border rounded-lg"
                       required
                     />
@@ -357,7 +369,7 @@ const CustomerCart = () => {
                       type="text"
                       placeholder="City"
                       value={addressData.city}
-                      onChange={(e) => setAddressData({...addressData, city: e.target.value})}
+                      onChange={(e) => setAddressData({ ...addressData, city: e.target.value })}
                       className="px-3 py-2 border rounded-lg"
                       required
                     />
@@ -365,7 +377,7 @@ const CustomerCart = () => {
                       type="text"
                       placeholder="State"
                       value={addressData.state}
-                      onChange={(e) => setAddressData({...addressData, state: e.target.value})}
+                      onChange={(e) => setAddressData({ ...addressData, state: e.target.value })}
                       className="px-3 py-2 border rounded-lg"
                       required
                     />
@@ -375,7 +387,7 @@ const CustomerCart = () => {
                       type="text"
                       placeholder="Postal Code"
                       value={addressData.postalCode}
-                      onChange={(e) => setAddressData({...addressData, postalCode: e.target.value})}
+                      onChange={(e) => setAddressData({ ...addressData, postalCode: e.target.value })}
                       className="px-3 py-2 border rounded-lg"
                       required
                     />
@@ -383,7 +395,7 @@ const CustomerCart = () => {
                       type="tel"
                       placeholder="Phone Number"
                       value={addressData.phone}
-                      onChange={(e) => setAddressData({...addressData, phone: e.target.value})}
+                      onChange={(e) => setAddressData({ ...addressData, phone: e.target.value })}
                       className="px-3 py-2 border rounded-lg"
                       required
                     />
@@ -401,25 +413,46 @@ const CustomerCart = () => {
             {/* Payment Method */}
             <div className="bg-white rounded-lg shadow-sm p-6">
               <h2 className="text-lg font-semibold mb-4">Payment Method</h2>
-              <label className="flex items-center space-x-3">
+              <label className="flex items-center space-x-3 p-4 border rounded-lg cursor-pointer hover:bg-gray-50">
                 <input
-                  type="checkbox"
-                  checked={cashOnDelivery}
-                  onChange={(e) => setCashOnDelivery(e.target.checked)}
+                  type="radio"
+                  name="payment"
+                  value="COD"
+                  checked={paymentMethod === 'COD'}
+                  onChange={() => setPaymentMethod('COD')}
                   className="w-4 h-4 text-blue-600"
                 />
-                <span>Cash on Delivery</span>
+                <div>
+                  <div className="font-medium">Cash on Delivery</div>
+                  <div className="text-sm text-gray-500">Pay when you receive your order</div>
+                </div>
               </label>
-            </div>
 
-            {/* Place Order Button */}
-            <button
-              onClick={handlePlaceOrder}
-              disabled={loading || !userData?.address || !cashOnDelivery}
-              className="w-full px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
-            >
-              {loading ? 'Placing Order...' : 'Place Order'}
-            </button>
+              {/* Online Payment Option */}
+              <label className="flex items-center space-x-3 p-4 border rounded-lg cursor-pointer hover:bg-gray-50">
+                <input
+                  type="radio"
+                  name="payment"
+                  value="ONLINE"
+                  checked={paymentMethod === 'ONLINE'}
+                  onChange={() => setPaymentMethod('ONLINE')}
+                  className="w-4 h-4 text-blue-600"
+                />
+                <div>
+                  <div className="font-medium">Pay Online (Razorpay)</div>
+                  <div className="text-sm text-gray-500">UPI / Card / NetBanking / Wallets</div>
+                </div>
+              </label>
+
+              {/* Place Order Button */}
+              <button
+                onClick={handlePlaceOrder}
+                disabled={loading || !userData?.address || !paymentMethod}
+                className="w-full px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
+              >
+                {loading ? 'Placing Order...' : 'Place Order'}
+              </button>
+            </div>
           </div>
         </div>
       </div>

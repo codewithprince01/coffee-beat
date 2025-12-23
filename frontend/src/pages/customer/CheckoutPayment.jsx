@@ -1,116 +1,152 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
+import { paymentService } from '../../services/paymentService'
+import { orderService } from '../../services/orderService'
 import { LoadingSpinner } from '../../components/ui/LoadingSpinner'
 import Layout from '../../components/Layout'
 import toast from 'react-hot-toast'
 
-const CheckoutAddress = () => {
+const CheckoutPayment = () => {
   const { user } = useAuth()
   const navigate = useNavigate()
   const [loading, setLoading] = useState(false)
-  const [addresses, setAddresses] = useState([])
   const [selectedAddress, setSelectedAddress] = useState(null)
-  const [showAddAddress, setShowAddAddress] = useState(false)
-  const [editingAddress, setEditingAddress] = useState(null)
-  const [addressForm, setAddressForm] = useState({
-    houseNumber: '',
-    street: '',
-    city: '',
-    state: '',
-    postalCode: '',
-    phone: '',
-    type: 'HOME'
-  })
+  const [cartTotal, setCartTotal] = useState(0)
+  const deliveryFee = 2.00
 
   useEffect(() => {
-    loadAddresses()
-  }, [])
-
-  const loadAddresses = () => {
-    // Load addresses from user profile or localStorage
-    const savedAddresses = localStorage.getItem('userAddresses')
-    if (savedAddresses) {
-      setAddresses(JSON.parse(savedAddresses))
-    } else if (user?.address) {
-      // Convert single address to array format
-      setAddresses([{
-        id: 'default',
-        ...user.address,
-        type: 'HOME'
-      }])
+    // Load address and cart items/order logic
+    const address = localStorage.getItem('selectedAddress')
+    if (address) {
+      setSelectedAddress(JSON.parse(address))
+    } else {
+      toast.error('No address selected')
+      navigate('/checkout/address')
     }
+
+    // Calculate total
+    const cartItems = JSON.parse(localStorage.getItem('cart') || '[]')
+    const total = cartItems.reduce((sum, item) => sum + (item.price * item.quantity), 0)
+    setCartTotal(total)
+  }, [navigate])
+
+  // ... (keep existing helper functions like loadRazorpayScript)
+
+  // ... (keep existing handlePayment)
+
+  // ... (keep existing render structure)
+
+
+
+  const loadRazorpayScript = () => {
+    return new Promise((resolve) => {
+      const script = document.createElement('script')
+      script.src = 'https://checkout.razorpay.com/v1/checkout.js'
+      script.onload = () => resolve(true)
+      script.onerror = () => resolve(false)
+      document.body.appendChild(script)
+    })
   }
 
-  const handleAddressSubmit = async (e) => {
-    e.preventDefault()
+  const handlePayment = async () => {
     setLoading(true)
-
     try {
-      const newAddress = {
-        id: editingAddress?.id || Date.now().toString(),
-        ...addressForm
+      const cartItems = JSON.parse(localStorage.getItem('cart') || '[]')
+      if (cartItems.length === 0) {
+        toast.error('Cart is empty')
+        return
       }
 
-      let updatedAddresses
-      if (editingAddress) {
-        // Update existing address
-        updatedAddresses = addresses.map(addr => 
-          addr.id === editingAddress.id ? newAddress : addr
-        )
-      } else {
-        // Add new address
-        updatedAddresses = [...addresses, newAddress]
+      // Construct Order Payload
+      const orderPayload = {
+        items: cartItems.map(item => ({
+          productId: item.id,
+          quantity: item.quantity,
+          price: item.price,
+          productName: item.name
+        })),
+        orderType: 'DELIVERY',
+        deliveryAddress: selectedAddress,
+        notes: `Delivery to: ${selectedAddress.houseNumber}, ${selectedAddress.street}, ${selectedAddress.city}, ${selectedAddress.state} ${selectedAddress.postalCode}. Phone: ${selectedAddress.phone}`,
+        paymentMethod: paymentMethod
       }
 
-      setAddresses(updatedAddresses)
-      localStorage.setItem('userAddresses', JSON.stringify(updatedAddresses))
-      
-      // Also save to user profile (API call would go here)
-      toast.success(editingAddress ? 'Address updated successfully!' : 'Address added successfully!')
-      
-      // Reset form
-      setAddressForm({
-        houseNumber: '',
-        street: '',
-        city: '',
-        state: '',
-        postalCode: '',
-        phone: '',
-        type: 'HOME'
-      })
-      setShowAddAddress(false)
-      setEditingAddress(null)
+      // If COD, create order and finish
+      if (paymentMethod === 'COD') {
+        const orderResponse = await orderService.createOrder(orderPayload)
+        toast.success(`Order placed successfully! Order #${orderResponse.id || 'Created'}`)
+        localStorage.removeItem('cart')
+        navigate('/orders')
+        return
+      }
+
+      // ONLINE PAYMENT FLOW
+      const orderResponse = await orderService.createOrder(orderPayload)
+      const orderId = orderResponse.id
+
+      // 2. Load Razorpay Script
+      const res = await loadRazorpayScript()
+      if (!res) {
+        toast.error('Razorpay SDK failed to load. Are you online?')
+        return
+      }
+
+      // 3. Init Payment Order in Backend
+      const paymentOrder = await paymentService.createPaymentOrder(orderId)
+
+      // 4. Open Razorpay Options
+      const options = {
+        key: import.meta.env.VITE_RAZORPAY_KEY_ID,
+        amount: paymentOrder.amount,
+        currency: "INR",
+        name: "Coffee Beat",
+        description: "Order Payment",
+        order_id: paymentOrder.razorpayOrderId,
+        handler: async function (response) {
+          // 5. Verify Payment
+          const verifyData = {
+            orderId: orderId,
+            razorpayOrderId: response.razorpay_order_id,
+            razorpayPaymentId: response.razorpay_payment_id,
+            razorpaySignature: response.razorpay_signature
+          }
+
+          try {
+            const verifyRes = await paymentService.verifyPayment(verifyData)
+            if (verifyRes.status === 'success') {
+              toast.success('Payment Successful!')
+              localStorage.removeItem('cart')
+              navigate('/orders')
+            } else {
+              toast.error('Payment Verification Failed')
+            }
+          } catch (err) {
+            console.error(err)
+            toast.error('Payment verification error')
+          }
+        },
+        prefill: {
+          name: user?.name,
+          email: user?.email,
+          contact: user?.phone
+        },
+        theme: {
+          color: "#3B82F6"
+        }
+      }
+
+      const paymentObject = new window.Razorpay(options)
+      paymentObject.open()
+
+      // Handle failure case implicitly within Razorpay UI
+
     } catch (error) {
-      toast.error('Failed to save address')
+      console.error('Payment Error:', error)
+      toast.error(error.response?.data?.error || 'Order processing failed')
     } finally {
       setLoading(false)
     }
-  }
-
-  const handleEditAddress = (address) => {
-    setEditingAddress(address)
-    setAddressForm(address)
-    setShowAddAddress(true)
-  }
-
-  const handleDeleteAddress = (addressId) => {
-    const updatedAddresses = addresses.filter(addr => addr.id !== addressId)
-    setAddresses(updatedAddresses)
-    localStorage.setItem('userAddresses', JSON.stringify(updatedAddresses))
-    toast.success('Address deleted successfully!')
-  }
-
-  const handleProceedToPayment = () => {
-    if (!selectedAddress) {
-      toast.error('Please select a delivery address')
-      return
-    }
-
-    // Save selected address to localStorage for payment page
-    localStorage.setItem('selectedAddress', JSON.stringify(selectedAddress))
-    // Navigate to payment page
-    navigate('/checkout/payment')
   }
 
   return (
@@ -119,230 +155,125 @@ const CheckoutAddress = () => {
         {/* Progress Steps */}
         <div className="flex items-center justify-center mb-8">
           <div className="flex items-center">
-            <div className="w-8 h-8 bg-blue-600 text-white rounded-full flex items-center justify-center text-sm font-medium">1</div>
+            <div className="w-8 h-8 bg-green-600 text-white rounded-full flex items-center justify-center text-sm font-medium">✓</div>
             <span className="ml-2 text-sm font-medium text-gray-900">Cart</span>
+          </div>
+          <div className="w-16 h-1 bg-green-600 mx-4"></div>
+          <div className="flex items-center">
+            <div className="w-8 h-8 bg-green-600 text-white rounded-full flex items-center justify-center text-sm font-medium">✓</div>
+            <span className="ml-2 text-sm font-medium text-gray-900">Address</span>
           </div>
           <div className="w-16 h-1 bg-blue-600 mx-4"></div>
           <div className="flex items-center">
-            <div className="w-8 h-8 bg-blue-600 text-white rounded-full flex items-center justify-center text-sm font-medium">2</div>
-            <span className="ml-2 text-sm font-medium text-gray-900">Address</span>
-          </div>
-          <div className="w-16 h-1 bg-gray-300 mx-4"></div>
-          <div className="flex items-center">
-            <div className="w-8 h-8 bg-gray-300 text-gray-600 rounded-full flex items-center justify-center text-sm font-medium">3</div>
-            <span className="ml-2 text-sm text-gray-500">Payment</span>
+            <div className="w-8 h-8 bg-blue-600 text-white rounded-full flex items-center justify-center text-sm font-medium">3</div>
+            <span className="ml-2 text-sm font-medium text-gray-900">Payment</span>
           </div>
         </div>
 
-        <h1 className="text-2xl font-bold text-gray-900 mb-8">Select Delivery Address</h1>
+        <h1 className="text-2xl font-bold text-gray-900 mb-8">Payment Method</h1>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* Address List */}
           <div className="lg:col-span-2 space-y-4">
-            {addresses.length === 0 ? (
-              <div className="bg-white rounded-lg shadow-sm p-8 text-center">
-                <p className="text-gray-600 mb-4">No saved addresses</p>
-                <button
-                  onClick={() => setShowAddAddress(true)}
-                  className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
-                >
-                  Add New Address
-                </button>
+
+            {/* Cash on Delivery Option */}
+            <label className={`block relative bg-white rounded-lg shadow-sm p-6 border-2 cursor-pointer transition-colors ${paymentMethod === 'COD' ? 'border-blue-500 ring-1 ring-blue-500' : 'border-transparent hover:border-gray-300'}`}>
+              <div className="flex items-center space-x-3">
+                <input
+                  type="radio"
+                  name="payment"
+                  value="COD"
+                  checked={paymentMethod === 'COD'}
+                  onChange={() => setPaymentMethod('COD')}
+                  className="w-5 h-5 text-blue-600 focus:ring-blue-500"
+                />
+                <div className="flex-1">
+                  <div className="font-medium text-gray-900">Cash on Delivery</div>
+                  <div className="text-sm text-gray-500 mt-1">Pay when you receive your order</div>
+                </div>
               </div>
-            ) : (
-              addresses.map((address) => (
-                <div key={address.id} className="bg-white rounded-lg shadow-sm p-6">
-                  <div className="flex items-start justify-between">
-                    <div className="flex items-start space-x-3">
-                      <input
-                        type="radio"
-                        name="address"
-                        checked={selectedAddress?.id === address.id}
-                        onChange={() => setSelectedAddress(address)}
-                        className="mt-1 w-4 h-4 text-blue-600"
-                      />
-                      <div>
-                        <div className="flex items-center space-x-2 mb-2">
-                          <span className="text-sm font-medium text-gray-900">{address.type}</span>
-                          {address.id === 'default' && (
-                            <span className="text-xs bg-gray-100 text-gray-600 px-2 py-1 rounded">Default</span>
-                          )}
-                        </div>
-                        <p className="text-gray-700">
-                          {address.houseNumber}, {address.street}<br />
-                          {address.city}, {address.state} {address.postalCode}<br />
-                          Phone: {address.phone}
-                        </p>
-                      </div>
+            </label>
+
+            {/* Online Payment Option */}
+            <label className={`block relative bg-white rounded-lg shadow-sm p-6 border-2 cursor-pointer transition-all hover:shadow-md ${paymentMethod === 'ONLINE' ? 'border-blue-500 ring-1 ring-blue-500 bg-blue-50' : 'border-transparent hover:border-gray-300'}`}>
+              <div className="flex items-start space-x-4">
+                <input
+                  type="radio"
+                  name="payment"
+                  value="ONLINE"
+                  checked={paymentMethod === 'ONLINE'}
+                  onChange={() => setPaymentMethod('ONLINE')}
+                  className="w-5 h-5 mt-1 text-blue-600 focus:ring-blue-500"
+                />
+                <div className="flex-1">
+                  <div className="flex justify-between items-center mb-2">
+                    <span className="font-semibold text-gray-900 text-lg">Pay Online</span>
+                    <span className="bg-blue-100 text-blue-800 text-xs px-2 py-1 rounded-full font-medium">Recommended</span>
+                  </div>
+                  <p className="text-gray-600 text-sm mb-4">Secure payment via Razorpay</p>
+
+                  {/* Payment Icons/Badges */}
+                  <div className="flex flex-wrap gap-2">
+                    <div className="flex items-center px-2 py-1 border rounded bg-white">
+                      <span className="text-xs font-medium text-gray-600">UPI</span>
                     </div>
-                    <div className="flex space-x-2">
-                      <button
-                        onClick={() => handleEditAddress(address)}
-                        className="text-blue-600 hover:text-blue-800 text-sm"
-                      >
-                        Edit
-                      </button>
-                      {address.id !== 'default' && (
-                        <button
-                          onClick={() => handleDeleteAddress(address.id)}
-                          className="text-red-600 hover:text-red-800 text-sm"
-                        >
-                          Delete
-                        </button>
-                      )}
+                    <div className="flex items-center px-2 py-1 border rounded bg-white">
+                      <span className="text-xs font-medium text-gray-600">Credit/Debit Card</span>
+                    </div>
+                    <div className="flex items-center px-2 py-1 border rounded bg-white">
+                      <span className="text-xs font-medium text-gray-600">NetBanking</span>
+                    </div>
+                    <div className="flex items-center px-2 py-1 border rounded bg-white">
+                      <span className="text-xs font-medium text-gray-600">Wallets</span>
                     </div>
                   </div>
                 </div>
-              ))
-            )}
-            
-            {addresses.length > 0 && (
-              <button
-                onClick={() => setShowAddAddress(true)}
-                className="w-full px-4 py-3 border-2 border-dashed border-gray-300 rounded-lg text-gray-600 hover:border-gray-400 hover:text-gray-700"
-              >
-                + Add New Address
-              </button>
-            )}
+              </div>
+            </label>
+
           </div>
 
-          {/* Order Summary */}
           <div className="space-y-6">
             <div className="bg-white rounded-lg shadow-sm p-6">
               <h2 className="text-lg font-semibold mb-4">Order Summary</h2>
-              <div className="space-y-2">
-                <div className="flex justify-between">
+              <div className="space-y-2 text-sm">
+                <div className="flex justify-between text-gray-600">
                   <span>Subtotal</span>
-                  <span>$25.98</span>
+                  <span>${cartTotal.toFixed(2)}</span>
                 </div>
-                <div className="flex justify-between">
+                <div className="flex justify-between text-gray-600">
                   <span>Delivery Fee</span>
-                  <span>$2.00</span>
+                  <span>${deliveryFee.toFixed(2)}</span>
                 </div>
-                <div className="flex justify-between font-semibold text-lg">
-                  <span>Total</span>
-                  <span>$27.98</span>
-                </div>
+              </div>
+              <div className="flex justify-between font-bold text-lg border-t pt-4 mt-4">
+                <span>Total Amount</span>
+                <span>${(cartTotal + deliveryFee).toFixed(2)}</span>
               </div>
             </div>
 
             <button
-              onClick={handleProceedToPayment}
-              disabled={!selectedAddress || addresses.length === 0}
-              className="w-full px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
+              onClick={handlePayment}
+              disabled={loading}
+              className={`w-full px-6 py-4 text-white font-semibold rounded-xl disabled:bg-gray-400 disabled:cursor-not-allowed flex justify-center items-center shadow-lg transition-all transform active:scale-95 ${paymentMethod === 'COD' ? 'bg-green-600 hover:bg-green-700 shadow-green-200' : 'bg-blue-600 hover:bg-blue-700 shadow-blue-200'}`}
             >
-              Proceed to Payment
+              {loading ? (
+                <LoadingSpinner size="small" color="white" />
+              ) : (
+                'Place Order'
+              )}
             </button>
-          </div>
-        </div>
 
-        {/* Add/Edit Address Modal */}
-        {showAddAddress && (
-          <div className="fixed inset-0 z-50 overflow-hidden">
-            <div className="absolute inset-0 bg-gray-500 bg-opacity-75" onClick={() => setShowAddAddress(false)} />
-            <div className="absolute inset-0 flex items-center justify-center p-4">
-              <div className="bg-white rounded-lg shadow-xl max-w-md w-full max-h-[90vh] overflow-y-auto">
-                <div className="p-6">
-                  <h2 className="text-lg font-semibold mb-4">
-                    {editingAddress ? 'Edit Address' : 'Add New Address'}
-                  </h2>
-                  
-                  <form onSubmit={handleAddressSubmit} className="space-y-4">
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">Address Type</label>
-                      <select
-                        value={addressForm.type}
-                        onChange={(e) => setAddressForm({...addressForm, type: e.target.value})}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-                      >
-                        <option value="HOME">Home</option>
-                        <option value="WORK">Work</option>
-                        <option value="OTHER">Other</option>
-                      </select>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-4">
-                      <input
-                        type="text"
-                        placeholder="House Number"
-                        value={addressForm.houseNumber}
-                        onChange={(e) => setAddressForm({...addressForm, houseNumber: e.target.value})}
-                        className="px-3 py-2 border border-gray-300 rounded-lg"
-                        required
-                      />
-                      <input
-                        type="text"
-                        placeholder="Street"
-                        value={addressForm.street}
-                        onChange={(e) => setAddressForm({...addressForm, street: e.target.value})}
-                        className="px-3 py-2 border border-gray-300 rounded-lg"
-                        required
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-4">
-                      <input
-                        type="text"
-                        placeholder="City"
-                        value={addressForm.city}
-                        onChange={(e) => setAddressForm({...addressForm, city: e.target.value})}
-                        className="px-3 py-2 border border-gray-300 rounded-lg"
-                        required
-                      />
-                      <input
-                        type="text"
-                        placeholder="State"
-                        value={addressForm.state}
-                        onChange={(e) => setAddressForm({...addressForm, state: e.target.value})}
-                        className="px-3 py-2 border border-gray-300 rounded-lg"
-                        required
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-4">
-                      <input
-                        type="text"
-                        placeholder="Postal Code"
-                        value={addressForm.postalCode}
-                        onChange={(e) => setAddressForm({...addressForm, postalCode: e.target.value})}
-                        className="px-3 py-2 border border-gray-300 rounded-lg"
-                        required
-                      />
-                      <input
-                        type="tel"
-                        placeholder="Phone Number"
-                        value={addressForm.phone}
-                        onChange={(e) => setAddressForm({...addressForm, phone: e.target.value})}
-                        className="px-3 py-2 border border-gray-300 rounded-lg"
-                        required
-                      />
-                    </div>
-
-                    <div className="flex space-x-3 pt-4">
-                      <button
-                        type="button"
-                        onClick={() => setShowAddAddress(false)}
-                        className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50"
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        type="submit"
-                        disabled={loading}
-                        className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-400"
-                      >
-                        {loading ? 'Saving...' : (editingAddress ? 'Update Address' : 'Save Address')}
-                      </button>
-                    </div>
-                  </form>
-                </div>
-              </div>
+            <div className="text-center">
+              <span className="text-xs text-gray-400 flex items-center justify-center gap-1">
+                <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
+                100% Secure Transaction
+              </span>
             </div>
           </div>
-        )}
+        </div>
       </div>
     </Layout>
   )
 }
 
-export default CheckoutAddress
+export default CheckoutPayment

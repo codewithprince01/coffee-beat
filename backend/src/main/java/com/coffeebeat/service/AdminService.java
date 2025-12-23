@@ -196,14 +196,14 @@ public class AdminService {
         // Today's orders
         List<Order> todayOrders = orderRepository.findOrdersForToday(startOfDay, endOfDay);
         long todayOrderCount = todayOrders.size();
-        
+
         logger.info("Found {} total orders for today", todayOrderCount);
 
         // Only completed orders for revenue
         List<Order> completedOrders = todayOrders.stream()
                 .filter(order -> order.getStatus() == Order.OrderStatus.COMPLETED)
                 .collect(Collectors.toList());
-        
+
         long completedOrderCount = completedOrders.size();
         logger.info("Found {} completed orders for today", completedOrderCount);
 
@@ -212,7 +212,7 @@ public class AdminService {
                 .filter(order -> order.getPaymentStatus() == Order.PaymentStatus.PAID)
                 .mapToDouble(Order::getTotalPrice)
                 .sum();
-        
+
         logger.info("Today's revenue from completed orders: {}", completedOrdersRevenue);
 
         // Today's bookings
@@ -335,16 +335,62 @@ public class AdminService {
     /**
      * Get system statistics
      */
+    /**
+     * Get system statistics
+     */
     public Map<String, Object> getSystemStats() {
         Map<String, Object> stats = new HashMap<>();
 
+        // 1. Calculate Date Ranges
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime last30DaysStart = now.minusDays(30);
+        LocalDateTime prev30DaysStart = last30DaysStart.minusDays(30);
+
+        // 2. Revenue Growth
+        List<Order> currentPeriodOrders = orderRepository.findByDateRange(last30DaysStart, now);
+        List<Order> prevPeriodOrders = orderRepository.findByDateRange(prev30DaysStart, last30DaysStart);
+
+        double currentRevenue = currentPeriodOrders.stream()
+                .filter(o -> o.getPaymentStatus() == Order.PaymentStatus.PAID)
+                .mapToDouble(Order::getTotalPrice).sum();
+
+        double prevRevenue = prevPeriodOrders.stream()
+                .filter(o -> o.getPaymentStatus() == Order.PaymentStatus.PAID)
+                .mapToDouble(Order::getTotalPrice).sum();
+
+        double revenueGrowth = calculateGrowth(currentRevenue, prevRevenue);
+
+        // 3. Orders Growth
+        long currentOrderCount = currentPeriodOrders.size();
+        long prevOrderCount = prevPeriodOrders.size();
+        double ordersGrowth = calculateGrowth(currentOrderCount, prevOrderCount);
+
+        // 4. Bookings Growth
+        // Note: Repository likely needs findByDateRange for bookings, but we can assume
+        // finding all or use a new method
+        // For now, let's stick to simple counts or use findBookingsForToday logic if
+        // adaptable
+        long totalBookings = bookingRepository.count();
+
+        // 5. Users Growth
+        // Assuming findAll() is small enough, otherwise optimize with repository query
+        List<User> allUsers = userRepository.findAll();
+        long currentNewUsers = allUsers.stream()
+                .filter(u -> u.getCreatedAt() != null && u.getCreatedAt().isAfter(last30DaysStart))
+                .count();
+        long prevNewUsers = allUsers.stream()
+                .filter(u -> u.getCreatedAt() != null && u.getCreatedAt().isAfter(prev30DaysStart)
+                        && u.getCreatedAt().isBefore(last30DaysStart))
+                .count();
+        double usersGrowth = calculateGrowth(currentNewUsers, prevNewUsers);
+
         // User statistics
-        long totalUsers = userRepository.count();
-        long activeUsers = userRepository.findAllActive().size();
-        long adminUsers = userRepository.countByRoleAndIsActiveTrue("ROLE_ADMIN");
-        long chefUsers = userRepository.countByRoleAndIsActiveTrue("ROLE_CHEF");
-        long waiterUsers = userRepository.countByRoleAndIsActiveTrue("ROLE_WAITER");
-        long customerUsers = userRepository.countByRoleAndIsActiveTrue("ROLE_CUSTOMER");
+        long totalUsers = allUsers.size();
+        long activeUsers = allUsers.stream().filter(User::isActive).count();
+        long adminUsers = allUsers.stream().filter(u -> "ROLE_ADMIN".equals(u.getRole()) && u.isActive()).count();
+        long chefUsers = allUsers.stream().filter(u -> "ROLE_CHEF".equals(u.getRole()) && u.isActive()).count();
+        long waiterUsers = allUsers.stream().filter(u -> "ROLE_WAITER".equals(u.getRole()) && u.isActive()).count();
+        long customerUsers = allUsers.stream().filter(u -> "ROLE_CUSTOMER".equals(u.getRole()) && u.isActive()).count();
 
         stats.put("totalUsers", totalUsers);
         stats.put("activeUsers", activeUsers);
@@ -352,12 +398,14 @@ public class AdminService {
         stats.put("chefUsers", chefUsers);
         stats.put("waiterUsers", waiterUsers);
         stats.put("customerUsers", customerUsers);
+        stats.put("usersGrowth", usersGrowth);
 
         // Order statistics
         long totalOrders = orderRepository.count();
         long pendingOrders = orderRepository.countByStatus(Order.OrderStatus.PENDING);
         long completedOrders = orderRepository.countByStatus(Order.OrderStatus.COMPLETED);
-        double totalRevenue = orderRepository.findAll().stream()
+        // Total revenue (All time)
+        double totalRevenueAllTime = orderRepository.findAll().stream()
                 .filter(order -> order.getPaymentStatus() == Order.PaymentStatus.PAID)
                 .mapToDouble(Order::getTotalPrice)
                 .sum();
@@ -365,7 +413,11 @@ public class AdminService {
         stats.put("totalOrders", totalOrders);
         stats.put("pendingOrders", pendingOrders);
         stats.put("completedOrders", completedOrders);
-        stats.put("totalRevenue", totalRevenue);
+        stats.put("totalRevenue", totalRevenueAllTime);
+
+        // Growth Stats
+        stats.put("revenueGrowth", revenueGrowth);
+        stats.put("ordersGrowth", ordersGrowth);
 
         // Product statistics
         long totalProducts = productRepository.countActive();
@@ -377,11 +429,11 @@ public class AdminService {
         stats.put("lowStockProducts", lowStockProducts);
 
         // Booking statistics
-        long totalBookings = bookingRepository.count();
         long activeBookings = bookingRepository.countByStatus(Booking.BookingStatus.BOOKED);
 
         stats.put("totalBookings", totalBookings);
         stats.put("activeBookings", activeBookings);
+        stats.put("bookingsGrowth", 0.0); // Placeholder until query added
 
         // Invite token statistics
         long totalInviteTokens = inviteTokenRepository.findAll().size();
@@ -393,6 +445,13 @@ public class AdminService {
         stats.put("expiredInviteTokens", expiredInviteTokens);
 
         return stats;
+    }
+
+    private double calculateGrowth(double current, double previous) {
+        if (previous == 0) {
+            return current > 0 ? 100.0 : 0.0;
+        }
+        return ((current - previous) / previous) * 100.0;
     }
 
     /**

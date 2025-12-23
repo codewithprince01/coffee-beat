@@ -37,6 +37,7 @@ import CustomerBookings from './pages/customer/CustomerBookings'
 import CustomerProfile from './pages/customer/CustomerProfile'
 import CustomerCart from './pages/customer/CustomerCart'
 import CustomerCartTest from './pages/customer/CustomerCartTest'
+import CheckoutPayment from './pages/customer/CheckoutPayment'
 import BookTable from './pages/customer/BookTable'
 import MyFeedback from './pages/customer/MyFeedback'
 
@@ -169,6 +170,11 @@ function AppContent() {
       <Route path="/cart" element={<PublicCart />} />
       <Route path="/book-table" element={<PublicRoute><BookTable /></PublicRoute>} />
       <Route path="/my-feedback" element={<PublicRoute><MyFeedback /></PublicRoute>} />
+      <Route path="/checkout/payment" element={
+        <ProtectedRoute>
+          <CheckoutPayment />
+        </ProtectedRoute>
+      } />
 
       {/* Authentication Routes */}
       <Route
@@ -264,7 +270,7 @@ function AppContent() {
           <Route path="orders" element={<CustomerOrders />} />
           <Route path="bookings" element={<CustomerBookings />} />
           <Route path="profile" element={<CustomerProfile />} />
-          <Route path="cart" element={<CustomerCartTest />} />
+          <Route path="cart" element={<CustomerCart />} />
         </Route>
       </Route>
 
