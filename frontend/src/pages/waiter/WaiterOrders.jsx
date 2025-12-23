@@ -30,11 +30,11 @@ const WaiterOrders = () => {
           'Content-Type': 'application/json'
         }
       })
-      
+
       if (ordersResponse.ok) {
         const ordersData = await ordersResponse.json()
         const orders = ordersData.content || ordersData || []
-        
+
         // Extract booking data from dine-in orders
         const bookingsData = orders
           .filter(order => order.tableNumber || order.bookingType === 'DINE_IN')
@@ -45,7 +45,7 @@ const WaiterOrders = () => {
             status: order.status === 'COMPLETED' ? 'COMPLETED' : 'BOOKED',
             bookingDate: order.orderDate || new Date().toISOString().split('T')[0]
           }))
-        
+
         setBookings(bookingsData)
       }
     } catch (error) {
@@ -57,65 +57,44 @@ const WaiterOrders = () => {
   const fetchOrders = async () => {
     try {
       setLoading(true)
-      
+
       // Use direct API call with admin token like WaiterDashboard
       const token = authService.getAdminToken()
-      
+
       const response = await fetch('http://localhost:8081/api/orders', {
         headers: {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json'
         }
       })
-      
+
       if (response.ok) {
         const data = await response.json()
         let ordersData = data.content || data || []
-        
-        // Product name mapping
-        const productNames = {
-          '692f03f93f72b23c91ffd882': 'Americano',
-          '692f03f93f72b23c91ffd88a': 'Bagel',
-          '692f03f93f72b23c91ffd886': 'Black Tea',
-          '692f03f93f72b23c91ffd88d': 'Cake Slice',
-          '692f03f93f72b23c91ffd880': 'Cappuccino',
-          '692f03f93f72b23c91ffd887': 'Chai Latte',
-          '692f03f93f72b23c91ffd884': 'Cold Brew',
-          '692f03f93f72b23c91ffd891': 'Cookie',
-          '692f03f93f72b23c91ffd889': 'Croissant',
-          '692f03f93f72b23c91ffd88f': 'Danish',
-          '692f03f93f72b23c91ffd890': 'Donut',
-          '692f03f93f72b23c91ffd87f': 'Espresso',
-          '692f03f93f72b23c91ffd885': 'Green Tea',
-          '692f03f93f72b23c91ffd888': 'Herbal Tea',
-          '692f03f93f72b23c91ffd881': 'Latte',
-          '692f03f93f72b23c91ffd883': 'Mocha',
-          '692f03f93f72b23c91ffd88e': 'Muffin',
-          '692f03f93f72b23c91ffd88c': 'Salad',
-          '692f03f93f72b23c91ffd88b': 'Sandwich'
-        }
-        
+
+
+
         // Process orders to add product names and customer names
         ordersData = await Promise.all(ordersData.map(async order => {
-          // Get product names using mapping
+          // Get product names (should be in the order items)
           const itemsWithNames = order.items?.map(item => ({
             ...item,
-            name: productNames[item.productId] || item.productName || `Product ${item.productId?.slice(-8) || 'Unknown'}`
+            name: item.productName || item.name || `Product ${item.productId?.slice(-8) || 'Unknown'}`
           })) || []
-          
+
           // Get customer information (skip user API call to avoid 403 errors)
           let customerName = 'Customer'
           if (order.userId) {
             customerName = `Customer ${order.userId.slice(-8)}`
           }
-          
+
           return {
             ...order,
             items: itemsWithNames,
             customerName: customerName
           }
         }))
-        
+
         console.log('WaiterOrders fetched and processed:', ordersData.length, ordersData)
         setOrders(ordersData)
       } else {
@@ -141,27 +120,27 @@ const WaiterOrders = () => {
   const handleUpdateOrderStatus = async (orderId, newStatus) => {
     try {
       console.log(`Updating order ${orderId} to status: ${newStatus}`)
-      
+
       // Use admin token for API call
       const token = authService.getAdminToken()
-      
+
       const response = await fetch(`http://localhost:8081/api/orders/${orderId}/status`, {
         method: 'PUT',
         headers: {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify({ 
+        body: JSON.stringify({
           status: newStatus,
-          waiterId: 'waiter123' // Add waiter ID
+          waiterId: authService.getCurrentUser()?.id // Add waiter ID
         })
       })
-      
+
       if (response.ok) {
         console.log('Order status updated successfully')
         fetchOrders()
         if (selectedOrder && selectedOrder.id === orderId) {
-          setSelectedOrder({...selectedOrder, status: newStatus})
+          setSelectedOrder({ ...selectedOrder, status: newStatus })
         }
       } else {
         console.error('Failed to update order status:', response.status)
@@ -174,22 +153,22 @@ const WaiterOrders = () => {
   const handleCompleteOrder = async (orderId) => {
     try {
       console.log(`Completing order ${orderId}`)
-      
+
       // Use admin token for API call
       const token = authService.getAdminToken()
-      
+
       const response = await fetch(`http://localhost:8081/api/orders/${orderId}/status`, {
         method: 'PUT',
         headers: {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify({ 
+        body: JSON.stringify({
           status: 'SERVED',
-          waiterId: 'waiter123' // Add waiter ID
+          waiterId: authService.getCurrentUser()?.id // Add waiter ID
         })
       })
-      
+
       if (response.ok) {
         console.log('Order completed successfully')
         fetchOrders()
@@ -207,7 +186,7 @@ const WaiterOrders = () => {
     try {
       // Use admin token and proper order format
       const token = authService.getAdminToken()
-      
+
       // Create proper order structure for backend
       const backendOrderData = {
         customerName: orderData.customerName,
@@ -219,12 +198,12 @@ const WaiterOrders = () => {
         items: orderData.items || [],
         totalAmount: orderData.totalAmount || 0.0,
         totalPrice: orderData.totalAmount || 0.0,
-        userId: "6931bb3ad41b96691ca6ad27",
+        userId: authService.getCurrentUser()?.id,
         status: 'PENDING'
       }
-      
+
       console.log('Creating order with data:', backendOrderData)
-      
+
       const response = await fetch('http://localhost:8081/api/orders', {
         method: 'POST',
         headers: {
@@ -233,7 +212,7 @@ const WaiterOrders = () => {
         },
         body: JSON.stringify(backendOrderData)
       })
-      
+
       if (response.ok) {
         const result = await response.json()
         console.log('Order created successfully:', result)
@@ -260,7 +239,7 @@ const WaiterOrders = () => {
   })
 
   const getStatusColor = (status) => {
-    switch(status) {
+    switch (status) {
       case 'PENDING': return 'bg-yellow-100 text-yellow-800'
       case 'CONFIRMED': return 'bg-blue-100 text-blue-800'
       case 'PREPARING': return 'bg-purple-100 text-purple-800'
@@ -272,7 +251,7 @@ const WaiterOrders = () => {
   }
 
   const getOrderTypeColor = (type) => {
-    switch(type) {
+    switch (type) {
       case 'DINE_IN': return 'bg-blue-100 text-blue-800'
       case 'TAKEAWAY': return 'bg-green-100 text-green-800'
       case 'DELIVERY': return 'bg-purple-100 text-purple-800'
@@ -284,7 +263,7 @@ const WaiterOrders = () => {
     const date = new Date(dateString)
     const now = new Date()
     const diffInMinutes = Math.floor((now - date) / (1000 * 60))
-    
+
     if (diffInMinutes < 1) return 'Just now'
     if (diffInMinutes < 60) return `${diffInMinutes} min ago`
     if (diffInMinutes < 1440) return `${Math.floor(diffInMinutes / 60)} hours ago`
@@ -328,41 +307,37 @@ const WaiterOrders = () => {
         <div className="flex space-x-4">
           <button
             onClick={() => setStatusFilter('active')}
-            className={`px-4 py-2 rounded-lg transition-colors ${
-              statusFilter === 'active' 
-                ? 'bg-blue-600 text-white' 
-                : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-            }`}
+            className={`px-4 py-2 rounded-lg transition-colors ${statusFilter === 'active'
+              ? 'bg-blue-600 text-white'
+              : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+              }`}
           >
             Active ({orders.filter(o => ['PENDING', 'CONFIRMED', 'PREPARING', 'READY_FOR_SERVICE'].includes(o.status)).length})
           </button>
           <button
             onClick={() => setStatusFilter('READY_FOR_SERVICE')}
-            className={`px-4 py-2 rounded-lg transition-colors ${
-              statusFilter === 'READY_FOR_SERVICE' 
-                ? 'bg-blue-600 text-white' 
-                : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-            }`}
+            className={`px-4 py-2 rounded-lg transition-colors ${statusFilter === 'READY_FOR_SERVICE'
+              ? 'bg-blue-600 text-white'
+              : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+              }`}
           >
             Ready for Pickup ({orders.filter(o => o.status === 'READY_FOR_SERVICE').length})
           </button>
           <button
             onClick={() => setStatusFilter('completed')}
-            className={`px-4 py-2 rounded-lg transition-colors ${
-              statusFilter === 'completed' 
-                ? 'bg-blue-600 text-white' 
-                : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-            }`}
+            className={`px-4 py-2 rounded-lg transition-colors ${statusFilter === 'completed'
+              ? 'bg-blue-600 text-white'
+              : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+              }`}
           >
             Completed ({orders.filter(o => o.status === 'SERVED').length})
           </button>
           <button
             onClick={() => setStatusFilter('cancelled')}
-            className={`px-4 py-2 rounded-lg transition-colors ${
-              statusFilter === 'cancelled' 
-                ? 'bg-blue-600 text-white' 
-                : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-            }`}
+            className={`px-4 py-2 rounded-lg transition-colors ${statusFilter === 'cancelled'
+              ? 'bg-blue-600 text-white'
+              : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+              }`}
           >
             Cancelled ({orders.filter(o => o.status === 'CANCELLED').length})
           </button>
@@ -393,11 +368,17 @@ const WaiterOrders = () => {
               {/* Customer & Table Info */}
               <div className="mb-3">
                 <p className="text-sm font-medium text-gray-700">{order.customerName}</p>
-                {order.tableNumber && (
-                  <p className="text-sm text-gray-500">Table {order.tableNumber}</p>
+                {(order.tableBooking?.tableNumber || order.tableNumber) && (
+                  <p className="text-sm text-gray-500">Table {order.tableBooking?.tableNumber || order.tableNumber}</p>
                 )}
                 {order.customerPhone && (
                   <p className="text-sm text-gray-500">{order.customerPhone}</p>
+                )}
+                {order.assignedChefName && (
+                  <p className="text-sm text-gray-500">Chef: {order.assignedChefName}</p>
+                )}
+                {order.assignedWaiterName && (
+                  <p className="text-sm text-gray-500">Waiter: {order.assignedWaiterName}</p>
                 )}
               </div>
 
@@ -489,7 +470,7 @@ const WaiterOrders = () => {
                   </div>
                   <div>
                     <span className="text-sm text-gray-500">Table:</span>
-                    <span className="ml-2 text-sm text-gray-900">{selectedOrder.tableNumber || 'N/A'}</span>
+                    <span className="ml-2 text-sm text-gray-900">{selectedOrder.tableBooking?.tableNumber || selectedOrder.tableNumber || 'N/A'}</span>
                   </div>
                   <div>
                     <span className="text-sm text-gray-500">Order Time:</span>
@@ -656,17 +637,17 @@ const CreateOrderForm = ({ onSubmit, onCancel, existingBookings = [] }) => {
     const fetchData = async () => {
       try {
         // Fetch products from backend
-        const response = await fetch('http://localhost:8080/api/products', {
+        const response = await fetch('http://localhost:8081/api/products', {
           headers: {
             'Authorization': `Bearer ${localStorage.getItem('token')}`,
             'Content-Type': 'application/json'
           }
         })
-        
+
         if (response.ok) {
           const data = await response.json()
           const productsData = data.content || data || []
-          
+
           // Transform products to menu items format
           const menuItemsData = productsData.map(product => ({
             id: product.id,
@@ -675,7 +656,7 @@ const CreateOrderForm = ({ onSubmit, onCancel, existingBookings = [] }) => {
             category: product.category,
             inStock: product.inStock !== false
           }))
-          
+
           setMenuItems(menuItemsData)
           console.log('Loaded menu items from backend:', menuItemsData.length)
         } else {
@@ -691,7 +672,7 @@ const CreateOrderForm = ({ onSubmit, onCancel, existingBookings = [] }) => {
             { id: '692f03f93f72b23c91ffd889', name: 'Croissant', price: 3.50, category: 'Food', inStock: true }
           ])
         }
-        
+
         // Generate table numbers and filter out booked tables (same as booking system)
         const allTables = [
           { id: 1, number: 'T1', capacity: 4, status: 'AVAILABLE', location: 'Main Hall' },
@@ -703,15 +684,15 @@ const CreateOrderForm = ({ onSubmit, onCancel, existingBookings = [] }) => {
           { id: 7, number: 'T7', capacity: 8, status: 'AVAILABLE', location: 'Private Room' },
           { id: 8, number: 'T8', capacity: 4, status: 'AVAILABLE', location: 'Private Room' }
         ]
-        
+
         // Filter out tables that are already booked
         const bookedTables = existingBookings
           .filter(booking => booking.status === 'BOOKED' && booking.tableNumber)
           .map(booking => booking.tableNumber)
-        
+
         const availableTables = allTables.filter(table => !bookedTables.includes(table.number))
         setTables(availableTables.map(table => table.number))
-        
+
       } catch (error) {
         console.error('Failed to fetch menu items:', error)
         // Fallback menu items
@@ -725,7 +706,7 @@ const CreateOrderForm = ({ onSubmit, onCancel, existingBookings = [] }) => {
           { id: '692f03f93f72b23c91ffd88a', name: 'Bagel', price: 3.00, category: 'Food', inStock: true },
           { id: '692f03f93f72b23c91ffd889', name: 'Croissant', price: 3.50, category: 'Food', inStock: true }
         ])
-        
+
         // Generate table numbers (same as booking system)
         const allTables = [
           { id: 1, number: 'T1', capacity: 4, status: 'AVAILABLE', location: 'Main Hall' },
@@ -793,7 +774,7 @@ const CreateOrderForm = ({ onSubmit, onCancel, existingBookings = [] }) => {
 
   const handleSubmit = (e) => {
     e.preventDefault()
-    
+
     // Add total amount to form data
     const orderData = {
       ...formData,
@@ -805,7 +786,7 @@ const CreateOrderForm = ({ onSubmit, onCancel, existingBookings = [] }) => {
         price: item.price
       }))
     }
-    
+
     onSubmit(orderData)
   }
 
@@ -818,7 +799,7 @@ const CreateOrderForm = ({ onSubmit, onCancel, existingBookings = [] }) => {
             type="text"
             required
             value={formData.customerName}
-            onChange={(e) => setFormData({...formData, customerName: e.target.value})}
+            onChange={(e) => setFormData({ ...formData, customerName: e.target.value })}
             className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500"
           />
         </div>
@@ -827,7 +808,7 @@ const CreateOrderForm = ({ onSubmit, onCancel, existingBookings = [] }) => {
           <input
             type="tel"
             value={formData.customerPhone}
-            onChange={(e) => setFormData({...formData, customerPhone: e.target.value})}
+            onChange={(e) => setFormData({ ...formData, customerPhone: e.target.value })}
             className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500"
           />
         </div>
@@ -839,7 +820,7 @@ const CreateOrderForm = ({ onSubmit, onCancel, existingBookings = [] }) => {
           <input
             type="email"
             value={formData.customerEmail}
-            onChange={(e) => setFormData({...formData, customerEmail: e.target.value})}
+            onChange={(e) => setFormData({ ...formData, customerEmail: e.target.value })}
             className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500"
           />
         </div>
@@ -847,7 +828,7 @@ const CreateOrderForm = ({ onSubmit, onCancel, existingBookings = [] }) => {
           <label className="block text-sm font-medium text-gray-700">Order Type</label>
           <select
             value={formData.orderType}
-            onChange={(e) => setFormData({...formData, orderType: e.target.value})}
+            onChange={(e) => setFormData({ ...formData, orderType: e.target.value })}
             className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500"
           >
             <option value="DINE_IN">Dine-in</option>
@@ -862,7 +843,7 @@ const CreateOrderForm = ({ onSubmit, onCancel, existingBookings = [] }) => {
           <label className="block text-sm font-medium text-gray-700">Table Number</label>
           <select
             value={formData.tableNumber}
-            onChange={(e) => setFormData({...formData, tableNumber: e.target.value})}
+            onChange={(e) => setFormData({ ...formData, tableNumber: e.target.value })}
             className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500"
             required
           >
@@ -884,7 +865,7 @@ const CreateOrderForm = ({ onSubmit, onCancel, existingBookings = [] }) => {
       {/* Order Items Section */}
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-3">Order Items</label>
-        
+
         {loading ? (
           <div className="text-center py-4 bg-gray-50 rounded-lg">
             <p className="text-sm text-gray-500">Loading menu items...</p>
@@ -904,11 +885,10 @@ const CreateOrderForm = ({ onSubmit, onCancel, existingBookings = [] }) => {
                     type="button"
                     onClick={() => addItem(menuItem)}
                     disabled={!menuItem.inStock}
-                    className={`w-full px-2 py-1 text-sm rounded transition-colors ${
-                      menuItem.inStock 
-                        ? 'bg-blue-600 text-white hover:bg-blue-700' 
-                        : 'bg-gray-300 text-gray-500 cursor-not-allowed'
-                    }`}
+                    className={`w-full px-2 py-1 text-sm rounded transition-colors ${menuItem.inStock
+                      ? 'bg-blue-600 text-white hover:bg-blue-700'
+                      : 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                      }`}
                   >
                     {menuItem.inStock ? 'Add' : 'Out of Stock'}
                   </button>
@@ -956,7 +936,7 @@ const CreateOrderForm = ({ onSubmit, onCancel, existingBookings = [] }) => {
                 </div>
               ))}
             </div>
-            
+
             {/* Total Amount */}
             <div className="mt-3 pt-3 border-t border-gray-200">
               <div className="flex justify-between items-center">
@@ -966,7 +946,7 @@ const CreateOrderForm = ({ onSubmit, onCancel, existingBookings = [] }) => {
             </div>
           </div>
         )}
-        
+
         {formData.items.length === 0 && (
           <div className="text-center py-4 bg-gray-50 rounded-lg">
             <p className="text-sm text-gray-500">No items added yet. Please add items from the menu above.</p>
@@ -979,7 +959,7 @@ const CreateOrderForm = ({ onSubmit, onCancel, existingBookings = [] }) => {
         <textarea
           rows={3}
           value={formData.specialInstructions}
-          onChange={(e) => setFormData({...formData, specialInstructions: e.target.value})}
+          onChange={(e) => setFormData({ ...formData, specialInstructions: e.target.value })}
           className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500"
           placeholder="Any special requests or notes..."
         />

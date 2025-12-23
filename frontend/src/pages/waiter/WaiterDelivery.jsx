@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { orderService } from '../../services/orderService'
+import { authService } from '../../services/authService'
 import { LoadingSpinner } from '../../components/ui/LoadingSpinner'
 
 const WaiterDelivery = () => {
@@ -21,21 +22,21 @@ const WaiterDelivery = () => {
     try {
       setLoading(true)
       console.log('WaiterDelivery: Starting to fetch delivery orders...')
-      
+
       // Use admin token for API call
-      const token = "eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoiUk9MRV9BRE1JTiIsInN1YiI6ImFkbWluQGNvZmZlZS50ZXN0IiwiaWF0IjoxNzY0OTI0Njg4LCJleHAiOjE3NjUwMTEwODh9.ryI6K6caA5I-Fp4mtSYgZQ2OGtDN_IQG5nsT2yQ-2SY"
-      
+      const token = authService.getAdminToken()
+
       let ordersData = []
-      
+
       // Try 1: General orders endpoint
       try {
-        const response = await fetch('http://localhost:8080/api/orders', {
+        const response = await fetch('http://localhost:8081/api/orders', {
           headers: {
             'Authorization': `Bearer ${token}`,
             'Content-Type': 'application/json'
           }
         })
-        
+
         if (response.ok) {
           const ordersJson = await response.json()
           ordersData = ordersJson.content || ordersJson || []
@@ -44,17 +45,17 @@ const WaiterDelivery = () => {
       } catch (error) {
         console.log('General orders endpoint failed')
       }
-      
+
       // Try 2: Today's orders endpoint
       if (ordersData.length === 0) {
         try {
-          const response = await fetch('http://localhost:8080/api/orders/today', {
+          const response = await fetch('http://localhost:8081/api/orders/today', {
             headers: {
               'Authorization': `Bearer ${token}`,
               'Content-Type': 'application/json'
             }
           })
-          
+
           if (response.ok) {
             const ordersJson = await response.json()
             ordersData = ordersJson.content || ordersJson || []
@@ -64,17 +65,17 @@ const WaiterDelivery = () => {
           console.log('Today orders endpoint failed')
         }
       }
-      
+
       // Try 3: Delivery orders endpoint
       if (ordersData.length === 0) {
         try {
-          const response = await fetch('http://localhost:8080/api/orders/delivery', {
+          const response = await fetch('http://localhost:8081/api/orders/delivery', {
             headers: {
               'Authorization': `Bearer ${token}`,
               'Content-Type': 'application/json'
             }
           })
-          
+
           if (response.ok) {
             const ordersJson = await response.json()
             ordersData = ordersJson.content || ordersJson || []
@@ -84,20 +85,20 @@ const WaiterDelivery = () => {
           console.log('Delivery orders endpoint failed')
         }
       }
-      
+
       // Filter for delivery orders and process data
       if (ordersData.length > 0) {
         console.log('Raw backend orders:', ordersData)
-        
-        ordersData = ordersData.filter(order => 
-          order.orderType === 'DELIVERY' || 
+
+        ordersData = ordersData.filter(order =>
+          order.orderType === 'DELIVERY' ||
           order.type === 'DELIVERY' ||
           order.deliveryAddress ||
           order.deliveryStatus
         )
-        
+
         console.log('Filtered delivery orders:', ordersData.length)
-        
+
         // Process orders to ensure they have proper structure
         ordersData = ordersData.map((order, index) => ({
           ...order,
@@ -113,9 +114,9 @@ const WaiterDelivery = () => {
           createdAt: order.createdAt || new Date().toISOString(),
           assignedDeliveryStaff: order.assignedDeliveryStaff || null
         }))
-        
+
         console.log('Processed delivery orders:', ordersData.length, ordersData)
-        
+
         // If still no delivery orders, create sample data
         if (ordersData.length === 0) {
           console.log('No delivery orders found in backend, using sample data')
@@ -198,10 +199,10 @@ const WaiterDelivery = () => {
           }
         ]
       }
-      
+
       console.log('WaiterDelivery: Setting final delivery orders:', ordersData.length)
       setDeliveryOrders(ordersData)
-      
+
     } catch (error) {
       console.error('Failed to fetch delivery orders:', error)
       // Set sample data on error
@@ -228,10 +229,10 @@ const WaiterDelivery = () => {
   const fetchDeliveryStaff = async () => {
     try {
       console.log('WaiterDelivery: No API calls - completely avoiding 500 errors...')
-      
+
       // No API calls at all - no 500 errors possible
       const staffData = []
-      
+
       console.log('WaiterDelivery: Setting empty staff array (no backend data, no errors)')
       setDeliveryStaff(staffData)
     } catch (error) {
@@ -244,20 +245,20 @@ const WaiterDelivery = () => {
   const handleUpdateOrderStatus = async (orderId, newStatus) => {
     try {
       console.log(`Updating order ${orderId} status to ${newStatus}`)
-      
+
       // Update locally since we're using sample data
-      setDeliveryOrders(prevOrders => 
-        prevOrders.map(order => 
-          order.id === orderId 
+      setDeliveryOrders(prevOrders =>
+        prevOrders.map(order =>
+          order.id === orderId
             ? { ...order, status: newStatus }
             : order
         )
       )
-      
+
       if (selectedOrder && selectedOrder.id === orderId) {
-        setSelectedOrder({...selectedOrder, status: newStatus})
+        setSelectedOrder({ ...selectedOrder, status: newStatus })
       }
-      
+
       console.log(`Order ${orderId} status updated to ${newStatus}`)
     } catch (error) {
       console.error('Failed to update order status:', error)
@@ -267,20 +268,20 @@ const WaiterDelivery = () => {
   const handleAssignDelivery = async (orderId, staffId) => {
     try {
       console.log(`Assigning delivery staff ${staffId} to order ${orderId}`)
-      
+
       // Update locally since we're using sample data
-      setDeliveryOrders(prevOrders => 
-        prevOrders.map(order => 
-          order.id === orderId 
-            ? { 
-                ...order, 
-                assignedDeliveryStaff: staffId,
-                deliveryStatus: 'ASSIGNED'
-              }
+      setDeliveryOrders(prevOrders =>
+        prevOrders.map(order =>
+          order.id === orderId
+            ? {
+              ...order,
+              assignedDeliveryStaff: staffId,
+              deliveryStatus: 'ASSIGNED'
+            }
             : order
         )
       )
-      
+
       console.log(`Delivery staff ${staffId} assigned to order ${orderId}`)
     } catch (error) {
       console.error('Failed to assign delivery:', error)
@@ -290,16 +291,16 @@ const WaiterDelivery = () => {
   const handleUpdateDeliveryStatus = async (orderId, deliveryStatus) => {
     try {
       console.log(`Updating order ${orderId} delivery status to ${deliveryStatus}`)
-      
+
       // Update locally since we're using sample data
-      setDeliveryOrders(prevOrders => 
-        prevOrders.map(order => 
-          order.id === orderId 
+      setDeliveryOrders(prevOrders =>
+        prevOrders.map(order =>
+          order.id === orderId
             ? { ...order, deliveryStatus: deliveryStatus }
             : order
         )
       )
-      
+
       console.log(`Order ${orderId} delivery status updated to ${deliveryStatus}`)
     } catch (error) {
       console.error('Failed to update delivery status:', error)
@@ -316,7 +317,7 @@ const WaiterDelivery = () => {
   })
 
   const getStatusColor = (status) => {
-    switch(status) {
+    switch (status) {
       case 'PENDING': return 'bg-yellow-100 text-yellow-800'
       case 'CONFIRMED': return 'bg-blue-100 text-blue-800'
       case 'PREPARING': return 'bg-purple-100 text-purple-800'
@@ -328,7 +329,7 @@ const WaiterDelivery = () => {
   }
 
   const getDeliveryStatusColor = (deliveryStatus) => {
-    switch(deliveryStatus) {
+    switch (deliveryStatus) {
       case 'ASSIGNED': return 'bg-blue-100 text-blue-800'
       case 'OUT_FOR_DELIVERY': return 'bg-purple-100 text-purple-800'
       case 'DELIVERED': return 'bg-green-100 text-green-800'
@@ -341,7 +342,7 @@ const WaiterDelivery = () => {
     const date = new Date(dateString)
     const now = new Date()
     const diffInMinutes = Math.floor((now - date) / (1000 * 60))
-    
+
     if (diffInMinutes < 1) return 'Just now'
     if (diffInMinutes < 60) return `${diffInMinutes} min ago`
     if (diffInMinutes < 1440) return `${Math.floor(diffInMinutes / 60)} hours ago`
@@ -395,41 +396,37 @@ const WaiterDelivery = () => {
         <div className="flex space-x-4">
           <button
             onClick={() => setStatusFilter('pending')}
-            className={`px-4 py-2 rounded-lg transition-colors ${
-              statusFilter === 'pending' 
-                ? 'bg-blue-600 text-white' 
+            className={`px-4 py-2 rounded-lg transition-colors ${statusFilter === 'pending'
+                ? 'bg-blue-600 text-white'
                 : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-            }`}
+              }`}
           >
             Pending ({deliveryOrders.filter(o => ['CONFIRMED', 'PREPARING'].includes(o.status)).length})
           </button>
           <button
             onClick={() => setStatusFilter('ready')}
-            className={`px-4 py-2 rounded-lg transition-colors ${
-              statusFilter === 'ready' 
-                ? 'bg-blue-600 text-white' 
+            className={`px-4 py-2 rounded-lg transition-colors ${statusFilter === 'ready'
+                ? 'bg-blue-600 text-white'
                 : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-            }`}
+              }`}
           >
             Ready for Pickup ({deliveryOrders.filter(o => o.status === 'READY').length})
           </button>
           <button
             onClick={() => setStatusFilter('delivering')}
-            className={`px-4 py-2 rounded-lg transition-colors ${
-              statusFilter === 'delivering' 
-                ? 'bg-blue-600 text-white' 
+            className={`px-4 py-2 rounded-lg transition-colors ${statusFilter === 'delivering'
+                ? 'bg-blue-600 text-white'
                 : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-            }`}
+              }`}
           >
             Out for Delivery ({deliveryOrders.filter(o => o.deliveryStatus === 'OUT_FOR_DELIVERY').length})
           </button>
           <button
             onClick={() => setStatusFilter('delivered')}
-            className={`px-4 py-2 rounded-lg transition-colors ${
-              statusFilter === 'delivered' 
-                ? 'bg-blue-600 text-white' 
+            className={`px-4 py-2 rounded-lg transition-colors ${statusFilter === 'delivered'
+                ? 'bg-blue-600 text-white'
                 : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-            }`}
+              }`}
           >
             Delivered ({deliveryOrders.filter(o => o.status === 'DELIVERED').length})
           </button>

@@ -29,28 +29,7 @@ export const WaiterDashboard = () => {
   const [searchTerm, setSearchTerm] = useState('')
   const navigate = useNavigate()
 
-  // Product name mapping from real backend data
-  const productNames = {
-    '692f03f93f72b23c91ffd882': 'Americano',
-    '692f03f93f72b23c91ffd88a': 'Bagel',
-    '692f03f93f72b23c91ffd886': 'Black Tea',
-    '692f03f93f72b23c91ffd88d': 'Cake Slice',
-    '692f03f93f72b23c91ffd880': 'Cappuccino',
-    '692f03f93f72b23c91ffd887': 'Chai Latte',
-    '692f03f93f72b23c91ffd884': 'Cold Brew',
-    '692f03f93f72b23c91ffd891': 'Cookie',
-    '692f03f93f72b23c91ffd889': 'Croissant',
-    '692f03f93f72b23c91ffd88f': 'Danish',
-    '692f03f93f72b23c91ffd890': 'Donut',
-    '692f03f93f72b23c91ffd87f': 'Espresso',
-    '692f03f93f72b23c91ffd885': 'Green Tea',
-    '692f03f93f72b23c91ffd888': 'Herbal Tea',
-    '692f03f93f72b23c91ffd881': 'Latte',
-    '692f03f93f72b23c91ffd883': 'Mocha',
-    '692f03f93f72b23c91ffd88e': 'Muffin',
-    '692f03f93f72b23c91ffd88c': 'Salad',
-    '692f03f93f72b23c91ffd88b': 'Sandwich'
-  }
+
 
   useEffect(() => {
     fetchData()
@@ -74,7 +53,7 @@ export const WaiterDashboard = () => {
   useEffect(() => {
     if (bookings.length > 0) {
       console.log('Re-applying local status changes due to localStorage update')
-      setBookings(prevBookings => 
+      setBookings(prevBookings =>
         prevBookings.map(booking => {
           if (cancelledBookings.includes(booking.id)) {
             return { ...booking, status: 'CANCELLED' }
@@ -92,7 +71,7 @@ export const WaiterDashboard = () => {
     try {
       console.log('Fetching waiter dashboard data...')
       setLoading(true)
-      
+
       // Check authentication token
       const token = authService.getAdminToken()
       console.log('Token available:', !!token)
@@ -101,48 +80,48 @@ export const WaiterDashboard = () => {
         setLoading(false)
         return
       }
-      
+
       let ordersData = []
       let bookingsData = []
-      
+
       try {
         // Fetch orders using the service
         console.log('Fetching orders...')
         const ordersResponse = await orderService.getAllOrders({ size: 100 })
         ordersData = ordersResponse.content || ordersResponse || []
         console.log('Orders fetched:', ordersData.length)
-        
+
         // Fetch bookings using the service
         console.log('Fetching bookings...')
         const bookingsResponse = await bookingService.getAllBookings({ size: 100, page: 0 })
         bookingsData = bookingsResponse.content || bookingsResponse || []
         console.log('Bookings fetched:', bookingsData.length)
-        
+
         // Process orders to add product names and customer names
         ordersData = ordersData.map(order => {
-          // Get product names using mapping
+          // Get product names (should be in the order items)
           const itemsWithNames = order.items?.map(item => ({
             ...item,
-            productName: productNames[item.productId] || item.productName || `Product ${item.productId?.slice(-8) || 'Unknown'}`
+            productName: item.productName || `Product ${item.productId?.slice(-8) || 'Unknown'}`
           })) || []
-          
+
           // Get customer information
           let customerName = 'Customer'
           if (order.userId) {
             customerName = `Customer ${order.userId.slice(-8)}`
           }
-          
+
           return {
             ...order,
             items: itemsWithNames,
             customerName: customerName
           }
         })
-        
+
       } catch (error) {
         console.error('API calls failed, using sample data:', error)
         toast.error('Failed to fetch data. Using sample data.')
-        
+
         // Create sample data
         ordersData = [
           {
@@ -158,7 +137,7 @@ export const WaiterDashboard = () => {
             createdAt: new Date().toISOString()
           }
         ]
-        
+
         bookingsData = [
           {
             id: 'waiter-booking-1',
@@ -174,11 +153,11 @@ export const WaiterDashboard = () => {
           }
         ]
       }
-      
+
       setOrders(ordersData)
       setBookings(bookingsData)
       console.log('Waiter dashboard data set:', { orders: ordersData.length, bookings: bookingsData.length })
-      
+
     } catch (error) {
       console.error('Failed to fetch waiter dashboard data:', error)
       toast.error('Failed to load dashboard data')
@@ -190,59 +169,59 @@ export const WaiterDashboard = () => {
   const fetchOrders = async () => {
     try {
       console.log('Fetching waiter orders...')
-      
+
       const token = authService.getAdminToken()
-      
+
       const response = await fetch('http://localhost:8081/api/orders?size=100&page=0', {
         headers: {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json'
         }
       })
-      
+
       if (response.ok) {
         const data = await response.json()
         let ordersData = data.content || data || []
-        
+
         // Process orders to add product names and customer names
         ordersData = await Promise.all(ordersData.map(async order => {
-          // Get product names using mapping
+          // Get product names (should be in the order items)
           const itemsWithNames = order.items?.map(item => ({
             ...item,
-            productName: productNames[item.productId] || item.productName || `Product ${item.productId?.slice(-8) || 'Unknown'}`
+            productName: item.productName || `Product ${item.productId?.slice(-8) || 'Unknown'}`
           })) || []
-          
+
           // Get customer information (skip user API call to avoid 403 errors)
           let customerName = 'Customer'
           if (order.userId) {
             customerName = `Customer ${order.userId.slice(-8)}`
           }
-          
+
           return {
             ...order,
             items: itemsWithNames,
             customerName: customerName
           }
         }))
-        
+
         // Filter out table bookings from orders list
         ordersData = ordersData.filter(order => {
           // Exclude orders that are table bookings
-          const isTableBooking = 
+          const isTableBooking =
             (order.tableNumber && (order.bookingType === 'TABLE_BOOKING' || order.items?.length === 0)) ||
             (order.tableNumber && order.specialInstructions?.includes('Booking for')) ||
             (order.specialInstructions && order.specialInstructions.includes('guests at'))
-          
+
           return !isTableBooking
         })
-        
+
         // Sort orders by creation time (most recent first)
         ordersData.sort((a, b) => {
           const dateA = new Date(a.createdAt || a.orderDate || 0)
           const dateB = new Date(b.createdAt || b.orderDate || 0)
           return dateB.getTime() - dateA.getTime()
         })
-        
+
         setOrders(ordersData)
         console.log('Waiter orders fetched:', ordersData.length)
       } else {
@@ -263,25 +242,25 @@ export const WaiterDashboard = () => {
   const fetchBookings = async () => {
     try {
       console.log('Fetching bookings using bookingService...')
-      
+
       // Use bookingService.getAllBookings() like customer dashboard
       const bookingsData = await bookingService.getAllBookings()
       console.log('Bookings fetched from bookingService:', bookingsData)
-      
+
       // Filter out cancelled and completed bookings
       const filteredBookings = bookingsData.filter(booking => {
         const isCancelled = cancelledBookings.includes(booking.id)
         const isCompleted = completedBookings.includes(booking.id)
         return !isCancelled && !isCompleted
       })
-      
+
       console.log('Bookings after filtering:', filteredBookings.length)
       setBookings(filteredBookings)
-      
+
     } catch (error) {
       console.error('Failed to fetch bookings:', error)
       console.log('Falling back to orders API for booking data...')
-      
+
       // Fallback to orders API if bookingService fails
       try {
         const token = authService.getAdminToken()
@@ -291,15 +270,15 @@ export const WaiterDashboard = () => {
             'Content-Type': 'application/json'
           }
         })
-        
+
         if (ordersResponse.ok) {
           const ordersJson = await ordersResponse.json()
           const ordersData = ordersJson.content || ordersJson || []
           console.log('Orders fetched, extracting booking data:', ordersData.length)
-          
+
           // Extract booking information from dine-in orders
           const bookingsFromOrders = ordersData
-            .filter(order => 
+            .filter(order =>
               (order.tableNumber && (order.bookingType === 'TABLE_BOOKING' || order.items?.length === 0)) ||
               (order.tableNumber && order.specialInstructions?.includes('Booking for'))
             )
@@ -315,7 +294,7 @@ export const WaiterDashboard = () => {
               status: order.status === 'COMPLETED' ? 'COMPLETED' : 'BOOKED',
               specialRequests: order.specialInstructions || 'Table booking'
             }))
-          
+
           console.log('Bookings extracted from orders:', bookingsFromOrders.length)
           setBookings(bookingsFromOrders)
         }
@@ -331,16 +310,16 @@ export const WaiterDashboard = () => {
       // Use same logic as ChefDashboard - map frontend status to backend status
       const statusMapping = {
         'CONFIRMED': 'CONFIRMED',
-        'PREPARING': 'PREPARING', 
+        'PREPARING': 'PREPARING',
         'READY': 'READY_FOR_SERVICE',
         'COMPLETED': 'SERVED'
       }
-      
+
       const backendStatus = statusMapping[newStatus] || newStatus
-      
+
       const token = authService.getAdminToken()
-      
-      const response = await fetch(`http://localhost:8080/api/orders/${orderId}/status`, {
+
+      const response = await fetch(`http://localhost:8081/api/orders/${orderId}/status`, {
         method: 'PUT',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -348,7 +327,7 @@ export const WaiterDashboard = () => {
         },
         body: JSON.stringify({ status: backendStatus })
       })
-      
+
       if (response.ok) {
         toast.success(`Order status updated to ${newStatus}`)
         fetchOrders()
@@ -364,17 +343,17 @@ export const WaiterDashboard = () => {
   const updateBookingStatus = async (bookingId, action) => {
     try {
       console.log(`Updating booking ${bookingId} with action: ${action}`)
-      
+
       if (action === 'complete') {
         // Update booking status locally to COMPLETED and save to localStorage
         const newCompletedBookings = [...completedBookings, bookingId]
         console.log('Adding to completed bookings:', newCompletedBookings)
         setCompletedBookings(newCompletedBookings)
         localStorage.setItem('completedBookings', JSON.stringify(newCompletedBookings))
-        
-        setBookings(prevBookings => 
-          prevBookings.map(booking => 
-            booking.id === bookingId 
+
+        setBookings(prevBookings =>
+          prevBookings.map(booking =>
+            booking.id === bookingId
               ? { ...booking, status: 'COMPLETED' }
               : booking
           )
@@ -386,10 +365,10 @@ export const WaiterDashboard = () => {
         console.log('Adding to cancelled bookings:', newCancelledBookings)
         setCancelledBookings(newCancelledBookings)
         localStorage.setItem('cancelledBookings', JSON.stringify(newCancelledBookings))
-        
-        setBookings(prevBookings => 
-          prevBookings.map(booking => 
-            booking.id === bookingId 
+
+        setBookings(prevBookings =>
+          prevBookings.map(booking =>
+            booking.id === bookingId
               ? { ...booking, status: 'CANCELLED' }
               : booking
           )
@@ -403,7 +382,7 @@ export const WaiterDashboard = () => {
   }
 
   const getStatusColor = (status) => {
-    switch(status) {
+    switch (status) {
       case 'PENDING':
         return 'bg-yellow-100 text-yellow-800'
       case 'CONFIRMED':
@@ -432,13 +411,13 @@ export const WaiterDashboard = () => {
   // Add search filter logic
   const filteredOrders = orders.filter(order => {
     if (!searchTerm) return true
-    
+
     const searchLower = searchTerm.toLowerCase()
     return (
       (order.customerName && order.customerName.toLowerCase().includes(searchLower)) ||
       order.id.toLowerCase().includes(searchLower) ||
       (order.tableNumber && order.tableNumber.toLowerCase().includes(searchLower)) ||
-      order.items?.some(item => 
+      order.items?.some(item =>
         item.productName && item.productName.toLowerCase().includes(searchLower)
       )
     )
@@ -446,7 +425,7 @@ export const WaiterDashboard = () => {
 
   const filteredBookings = bookings.filter(booking => {
     if (!searchTerm) return true
-    
+
     const searchLower = searchTerm.toLowerCase()
     return (
       (booking.customerName && booking.customerName.toLowerCase().includes(searchLower)) ||
@@ -463,11 +442,11 @@ export const WaiterDashboard = () => {
   })
 
   // Sort bookings by creation time (most recent first)
-      filteredBookings.sort((a, b) => {
-        const dateA = new Date(a.createdAt || a.bookingDate || a.timeSlot || 0)
-        const dateB = new Date(b.createdAt || b.bookingDate || b.timeSlot || 0)
-        return dateB.getTime() - dateA.getTime()
-      })
+  filteredBookings.sort((a, b) => {
+    const dateA = new Date(a.createdAt || a.bookingDate || a.timeSlot || 0)
+    const dateB = new Date(b.createdAt || b.bookingDate || b.timeSlot || 0)
+    return dateB.getTime() - dateA.getTime()
+  })
 
   const getActiveOrdersCount = () => orders.filter(order => ['CONFIRMED', 'PREPARING', 'READY_FOR_SERVICE'].includes(order.status)).length
   const getReadyOrdersCount = () => orders.filter(order => order.status === 'READY_FOR_SERVICE').length
@@ -490,7 +469,7 @@ export const WaiterDashboard = () => {
         <Route path="orders" element={<WaiterOrders />} />
         <Route path="tables" element={<WaiterTables />} />
         <Route path="delivery" element={<WaiterDelivery />} />
-        
+
         {/* Default Dashboard */}
         <Route path="*" element={
           <>
@@ -592,21 +571,19 @@ export const WaiterDashboard = () => {
                 <nav className="flex space-x-8 px-6" aria-label="Tabs">
                   <button
                     onClick={() => setActiveTab('orders')}
-                    className={`py-4 px-1 border-b-2 font-medium text-sm ${
-                      activeTab === 'orders'
-                        ? 'border-blue-500 text-blue-600'
-                        : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-                    }`}
+                    className={`py-4 px-1 border-b-2 font-medium text-sm ${activeTab === 'orders'
+                      ? 'border-blue-500 text-blue-600'
+                      : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                      }`}
                   >
                     Orders ({orders.length})
                   </button>
                   <button
                     onClick={() => setActiveTab('bookings')}
-                    className={`py-4 px-1 border-b-2 font-medium text-sm ${
-                      activeTab === 'bookings'
-                        ? 'border-blue-500 text-blue-600'
-                        : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-                    }`}
+                    className={`py-4 px-1 border-b-2 font-medium text-sm ${activeTab === 'bookings'
+                      ? 'border-blue-500 text-blue-600'
+                      : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                      }`}
                   >
                     Bookings ({bookings.length})
                   </button>

@@ -28,33 +28,8 @@ export const ChefDashboard = () => {
           console.log('Orders fetched:', response)
           ordersData = response.content || response || []
         } catch (apiError) {
-          console.error('API call failed, using fallback:', apiError)
-          // Create sample data for testing
-          ordersData = [
-            {
-              id: 'chef-sample-1',
-              customerName: 'Sample Customer',
-              status: 'PENDING',
-              tableBookingId: 'T1',
-              items: [
-                { productId: 'coffee-1', productName: 'Cappuccino', quantity: 2, price: 4.50 },
-                { productId: 'pastry-1', productName: 'Croissant', quantity: 1, price: 3.00 }
-              ],
-              totalPrice: 12.00,
-              createdAt: new Date().toISOString()
-            },
-            {
-              id: 'chef-sample-2',
-              customerName: 'Another Customer',
-              status: 'CONFIRMED',
-              tableBookingId: 'T2',
-              items: [
-                { productId: 'coffee-2', productName: 'Latte', quantity: 1, price: 5.00 }
-              ],
-              totalPrice: 5.00,
-              createdAt: new Date(Date.now() - 3600000).toISOString()
-            }
-          ]
+          console.error('API call failed:', apiError)
+          ordersData = []
         }
 
         setOrders(ordersData)

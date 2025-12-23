@@ -15,6 +15,7 @@ const CustomerOrders = () => {
   const [selectedOrder, setSelectedOrder] = useState(null)
   const [showOrderDetails, setShowOrderDetails] = useState(false)
   const [statusFilter, setStatusFilter] = useState('all')
+  const [orderTableInfo, setOrderTableInfo] = useState(null)
 
   useEffect(() => {
     console.log('CustomerOrders component mounted')
@@ -35,20 +36,20 @@ const CustomerOrders = () => {
     try {
       console.log('Fetching customer orders and bookings...')
       setLoading(true)
-      
+
       let ordersData = []
       let bookingsData = []
-      
+
       try {
         // Fetch both orders and bookings
         const [ordersResponse, bookingsResponse] = await Promise.all([
           orderService.getMyOrders(),
           bookingService.getCustomerBookings()
         ])
-        
+
         console.log('Raw orders response:', ordersResponse)
         console.log('Raw bookings response:', bookingsResponse)
-        
+
         // Handle orders data
         if (ordersResponse && ordersResponse.content) {
           ordersData = ordersResponse.content
@@ -59,17 +60,17 @@ const CustomerOrders = () => {
         } else {
           ordersData = []
         }
-        
+
         // Handle bookings data
         bookingsData = bookingsResponse || []
-        
+
         console.log('Orders fetched:', ordersData.length)
         console.log('Bookings fetched:', bookingsData.length)
-        
+
       } catch (apiError) {
         console.error('API failed, using sample data:', apiError)
         toast.error('Failed to fetch data. Using sample data.')
-        
+
         // Sample data for testing
         ordersData = [
           {
@@ -96,7 +97,7 @@ const CustomerOrders = () => {
             createdAt: new Date(Date.now() - 86400000).toISOString()
           }
         ]
-        
+
         bookingsData = [
           {
             id: 'customer-booking-1',
@@ -110,11 +111,11 @@ const CustomerOrders = () => {
           }
         ]
       }
-      
+
       setOrders(ordersData)
       setBookings(bookingsData)
       console.log('Customer orders and bookings loaded:', { orders: ordersData.length, bookings: bookingsData.length })
-      
+
     } catch (error) {
       console.error('Failed to fetch customer data:', error)
       toast.error('Failed to load your orders and bookings')
@@ -146,8 +147,29 @@ const CustomerOrders = () => {
       console.log('Redirecting to menu for reorder of order:', order.id)
       navigate('/menu')
     } catch (error) {
-      console.error('Failed to reorder:', error)
+      console.error('Failed to redirect for reorder:', error)
+      toast.error('Failed to reorder items')
     }
+  }
+
+  const fetchOrderDetailsWithTableInfo = async (orderId) => {
+    try {
+      const response = await orderService.getOrderDetailsWithTableInfo(orderId)
+      return response
+    } catch (error) {
+      console.error('Failed to fetch order details:', error)
+      toast.error('Failed to load order details')
+      return null
+    }
+  }
+
+  const handleViewOrderDetails = async (order) => {
+    setSelectedOrder(order)
+    setShowOrderDetails(true)
+
+    // Fetch table information
+    const orderDetails = await fetchOrderDetailsWithTableInfo(order.id)
+    setOrderTableInfo(orderDetails?.tableBooking)
   }
 
   const filteredOrders = (orders || []).filter(order => {
@@ -157,7 +179,7 @@ const CustomerOrders = () => {
   })
 
   const getStatusColor = (status) => {
-    switch(status) {
+    switch (status) {
       case 'PENDING': return 'bg-yellow-100 text-yellow-800'
       case 'CONFIRMED': return 'bg-blue-100 text-blue-800'
       case 'PREPARING': return 'bg-purple-100 text-purple-800'
@@ -169,7 +191,7 @@ const CustomerOrders = () => {
   }
 
   const getDeliveryStatusColor = (deliveryStatus) => {
-    switch(deliveryStatus) {
+    switch (deliveryStatus) {
       case 'ASSIGNED': return 'bg-blue-100 text-blue-800'
       case 'OUT_FOR_DELIVERY': return 'bg-purple-100 text-purple-800'
       case 'DELIVERED': return 'bg-green-100 text-green-800'
@@ -182,7 +204,7 @@ const CustomerOrders = () => {
     const date = new Date(dateString)
     const now = new Date()
     const diffInMinutes = Math.floor((now - date) / (1000 * 60))
-    
+
     if (diffInMinutes < 1) return 'Just now'
     if (diffInMinutes < 60) return `${diffInMinutes} min ago`
     if (diffInMinutes < 1440) return `${Math.floor(diffInMinutes / 60)} hours ago`
@@ -232,51 +254,46 @@ const CustomerOrders = () => {
         <div className="flex flex-wrap gap-3">
           <button
             onClick={() => setStatusFilter('all')}
-            className={`px-6 py-3 rounded-lg font-medium transition-all duration-300 transform hover:scale-105 button-animate ${
-              statusFilter === 'all' 
-                ? 'bg-gray-800 text-white shadow-lg' 
+            className={`px-6 py-3 rounded-lg font-medium transition-all duration-300 transform hover:scale-105 button-animate ${statusFilter === 'all'
+                ? 'bg-gray-800 text-white shadow-lg'
                 : 'bg-gray-100 text-gray-700 hover:bg-gray-200 border-2 border-gray-300 dark:bg-gray-700 dark:text-gray-200 dark:border-gray-600'
-            }`}
+              }`}
           >
             All Orders ({(orders || []).length})
           </button>
           <button
             onClick={() => setStatusFilter('PENDING')}
-            className={`px-6 py-3 rounded-lg font-medium transition-all duration-300 transform hover:scale-105 button-animate ${
-              statusFilter === 'PENDING' 
-                ? 'bg-gray-800 text-white shadow-lg' 
+            className={`px-6 py-3 rounded-lg font-medium transition-all duration-300 transform hover:scale-105 button-animate ${statusFilter === 'PENDING'
+                ? 'bg-gray-800 text-white shadow-lg'
                 : 'bg-gray-100 text-gray-700 hover:bg-gray-200 border-2 border-gray-300 dark:bg-gray-700 dark:text-gray-200 dark:border-gray-600'
-            }`}
+              }`}
           >
             Pending ({(orders || []).filter(o => o.status === 'PENDING').length})
           </button>
           <button
             onClick={() => setStatusFilter('CONFIRMED')}
-            className={`px-6 py-3 rounded-lg font-medium transition-all duration-300 transform hover:scale-105 button-animate ${
-              statusFilter === 'CONFIRMED' 
-                ? 'bg-gray-800 text-white shadow-lg' 
+            className={`px-6 py-3 rounded-lg font-medium transition-all duration-300 transform hover:scale-105 button-animate ${statusFilter === 'CONFIRMED'
+                ? 'bg-gray-800 text-white shadow-lg'
                 : 'bg-gray-100 text-gray-700 hover:bg-gray-200 border-2 border-gray-300 dark:bg-gray-700 dark:text-gray-200 dark:border-gray-600'
-            }`}
+              }`}
           >
             Confirmed ({(orders || []).filter(o => o.status === 'CONFIRMED').length})
           </button>
           <button
             onClick={() => setStatusFilter('PREPARING')}
-            className={`px-6 py-3 rounded-lg font-medium transition-all duration-300 transform hover:scale-105 button-animate ${
-              statusFilter === 'PREPARING' 
-                ? 'bg-gray-800 text-white shadow-lg' 
+            className={`px-6 py-3 rounded-lg font-medium transition-all duration-300 transform hover:scale-105 button-animate ${statusFilter === 'PREPARING'
+                ? 'bg-gray-800 text-white shadow-lg'
                 : 'bg-gray-100 text-gray-700 hover:bg-gray-200 border-2 border-gray-300 dark:bg-gray-700 dark:text-gray-200 dark:border-gray-600'
-            }`}
+              }`}
           >
             Preparing ({(orders || []).filter(o => o.status === 'PREPARING').length})
           </button>
           <button
             onClick={() => setStatusFilter('COMPLETED')}
-            className={`px-6 py-3 rounded-lg font-medium transition-all duration-300 transform hover:scale-105 button-animate ${
-              statusFilter === 'COMPLETED' 
-                ? 'bg-gray-800 text-white shadow-lg' 
+            className={`px-6 py-3 rounded-lg font-medium transition-all duration-300 transform hover:scale-105 button-animate ${statusFilter === 'COMPLETED'
+                ? 'bg-gray-800 text-white shadow-lg'
                 : 'bg-gray-100 text-gray-700 hover:bg-gray-200 border-2 border-gray-300 dark:bg-gray-700 dark:text-gray-200 dark:border-gray-600'
-            }`}
+              }`}
           >
             Completed ({(orders || []).filter(o => ['COMPLETED', 'SERVED'].includes(o.status)).length})
           </button>
@@ -301,7 +318,7 @@ const CustomerOrders = () => {
           </div>
         </div>
 
-        <div className="card-coffee p-6 hover:scale-105 transform transition-all duration-300 animate-fadeInUp" style={{animationDelay: '0.1s'}}>
+        <div className="card-coffee p-6 hover:scale-105 transform transition-all duration-300 animate-fadeInUp" style={{ animationDelay: '0.1s' }}>
           <div className="flex items-center">
             <div className="p-3 bg-gray-200 rounded-full">
               <svg className="h-6 w-6 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -317,7 +334,7 @@ const CustomerOrders = () => {
           </div>
         </div>
 
-        <div className="card-coffee p-6 hover:scale-105 transform transition-all duration-300 animate-fadeInUp" style={{animationDelay: '0.2s'}}>
+        <div className="card-coffee p-6 hover:scale-105 transform transition-all duration-300 animate-fadeInUp" style={{ animationDelay: '0.2s' }}>
           <div className="flex items-center">
             <div className="p-3 bg-gray-200 rounded-full">
               <svg className="h-6 w-6 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -333,7 +350,7 @@ const CustomerOrders = () => {
           </div>
         </div>
 
-        <div className="card-coffee p-6 hover:scale-105 transform transition-all duration-300 animate-fadeInUp" style={{animationDelay: '0.3s'}}>
+        <div className="card-coffee p-6 hover:scale-105 transform transition-all duration-300 animate-fadeInUp" style={{ animationDelay: '0.3s' }}>
           <div className="flex items-center">
             <div className="p-3 bg-gray-200 rounded-full">
               <svg className="h-6 w-6 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -361,7 +378,7 @@ const CustomerOrders = () => {
             </div>
             <h3 className="text-lg font-medium text-gray-900 dark:text-gray-100 mb-2">No orders found</h3>
             <p className="text-gray-500 dark:text-gray-400 mb-4">
-              {statusFilter === 'all' 
+              {statusFilter === 'all'
                 ? "You haven't placed any orders yet. Start by ordering from our menu!"
                 : `No ${statusFilter.toLowerCase()} orders found.`
               }
@@ -426,10 +443,7 @@ const CustomerOrders = () => {
                     <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                       <div className="flex space-x-2">
                         <button
-                          onClick={() => {
-                            setSelectedOrder(order)
-                            setShowOrderDetails(true)
-                          }}
+                          onClick={() => handleViewOrderDetails(order)}
                           className="text-blue-600 hover:text-blue-900"
                         >
                           View
@@ -473,6 +487,7 @@ const CustomerOrders = () => {
                 onClick={() => {
                   setShowOrderDetails(false)
                   setSelectedOrder(null)
+                  setOrderTableInfo(null)
                 }}
                 className="text-gray-400 hover:text-gray-600"
               >
@@ -536,14 +551,69 @@ const CustomerOrders = () => {
                     </>
                   ) : selectedOrder.orderType === 'DINE_IN' ? (
                     <>
-                      <div>
-                        <span className="text-sm text-gray-500">Table Number:</span>
-                        <span className="ml-2 text-sm text-gray-900">{selectedOrder.tableNumber || 'N/A'}</span>
-                      </div>
-                      <div>
-                        <span className="text-sm text-gray-500">Guests:</span>
-                        <span className="ml-2 text-sm text-gray-900">{selectedOrder.numberOfGuests || 'N/A'}</span>
-                      </div>
+                      {/* Enhanced Table Booking Information */}
+                      {orderTableInfo && !orderTableInfo.error ? (
+                        <div className="space-y-2">
+                          <div className="flex items-center mb-2">
+                            <svg className="h-4 w-4 text-green-600 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                            <span className="text-sm font-medium text-green-700">Table Booking Confirmed</span>
+                          </div>
+                          <div>
+                            <span className="text-sm text-gray-500">Table Number:</span>
+                            <span className="ml-2 text-sm text-gray-900 font-medium">{orderTableInfo.tableNumber}</span>
+                          </div>
+                          <div>
+                            <span className="text-sm text-gray-500">Number of People:</span>
+                            <span className="ml-2 text-sm text-gray-900">{orderTableInfo.peopleCount}</span>
+                          </div>
+                          <div>
+                            <span className="text-sm text-gray-500">Booking Date:</span>
+                            <span className="ml-2 text-sm text-gray-900">
+                              {new Date(orderTableInfo.bookingDate || orderTableInfo.timeSlot).toLocaleDateString()}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-sm text-gray-500">Booking Time:</span>
+                            <span className="ml-2 text-sm text-gray-900">
+                              {new Date(orderTableInfo.timeSlot).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-sm text-gray-500">Booking Status:</span>
+                            <span className={`ml-2 px-2 py-1 text-xs font-semibold rounded-full ${orderTableInfo.status === 'BOOKED' ? 'bg-green-100 text-green-800' :
+                                orderTableInfo.status === 'COMPLETED' ? 'bg-blue-100 text-blue-800' :
+                                  orderTableInfo.status === 'CANCELLED' ? 'bg-red-100 text-red-800' :
+                                    'bg-gray-100 text-gray-800'
+                              }`}>
+                              {orderTableInfo.status}
+                            </span>
+                          </div>
+                          {orderTableInfo.specialRequests && (
+                            <div>
+                              <span className="text-sm text-gray-500">Special Requests:</span>
+                              <span className="ml-2 text-sm text-gray-900">{orderTableInfo.specialRequests}</span>
+                            </div>
+                          )}
+                        </div>
+                      ) : orderTableInfo?.error ? (
+                        <div className="text-sm text-red-600">
+                          <span className="text-sm text-gray-500">Table Booking:</span>
+                          <span className="ml-2 text-sm text-red-600">Information unavailable</span>
+                        </div>
+                      ) : (
+                        <>
+                          <div>
+                            <span className="text-sm text-gray-500">Table Number:</span>
+                            <span className="ml-2 text-sm text-gray-900">{selectedOrder.tableBooking?.tableNumber || selectedOrder.tableNumber || 'N/A'}</span>
+                          </div>
+                          <div>
+                            <span className="text-sm text-gray-500">Guests:</span>
+                            <span className="ml-2 text-sm text-gray-900">{selectedOrder.numberOfGuests || 'N/A'}</span>
+                          </div>
+                        </>
+                      )}
                     </>
                   ) : (
                     <div>

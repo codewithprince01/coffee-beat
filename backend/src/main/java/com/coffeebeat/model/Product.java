@@ -103,10 +103,12 @@ public class Product {
         return stock > 0 && isActive;
     }
 
+    @JsonProperty("isLowStock")
     public boolean isLowStock() {
         return stock > 0 && stock <= stockThreshold && isActive;
     }
 
+    @JsonProperty("isOutOfStock")
     public boolean isOutOfStock() {
         return stock <= 0 || !isActive;
     }

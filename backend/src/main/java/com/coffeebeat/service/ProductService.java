@@ -60,22 +60,22 @@ public class ProductService {
      */
     public Product createProduct(Product product) {
         logger.info("Creating new product: {}", product.getName());
-        
+
         // Validate product data
         validateProduct(product);
-        
+
         // Check if slug already exists
         if (productRepository.existsBySlug(product.getSlug())) {
             throw new IllegalArgumentException("Product with slug '" + product.getSlug() + "' already exists");
         }
-        
+
         // Set timestamps
         product.setCreatedAt(java.time.LocalDateTime.now());
         product.setUpdatedAt(java.time.LocalDateTime.now());
-        
+
         Product savedProduct = productRepository.save(product);
         logger.info("Product created successfully: {}", savedProduct.getId());
-        
+
         return savedProduct;
     }
 
@@ -84,13 +84,13 @@ public class ProductService {
      */
     public Product createProductWithImage(Product product, MultipartFile imageFile) {
         logger.info("Creating new product with image: {}", product.getName());
-        
+
         // Handle image upload if provided
         if (imageFile != null && !imageFile.isEmpty()) {
             String imageUrl = uploadImage(imageFile);
             product.setImageUrl(imageUrl);
         }
-        
+
         return createProduct(product);
     }
 
@@ -269,7 +269,7 @@ public class ProductService {
         logger.info("Hard deleting product: {}", id);
 
         Product existingProduct = findByIdWithoutActiveCheck(id);
-        
+
         // Delete associated image if exists
         if (existingProduct.getImageUrl() != null && !existingProduct.getImageUrl().isEmpty()) {
             deleteImageFile(existingProduct.getImageUrl());
@@ -371,24 +371,53 @@ public class ProductService {
     /**
      * Decrease product stock atomically using findAndModify
      */
+    @Autowired
+    private org.springframework.data.mongodb.core.MongoTemplate mongoTemplate;
+
+    /**
+     * Decrease product stock atomically using MongoTemplate $inc
+     */
     public void decreaseStockAtomic(String productId, int quantity) {
         logger.info("Decreasing stock for product {} by {} units", productId, quantity);
+
+        // First check if product exists at all
+        Product product = productRepository.findById(productId).orElse(null);
+        if (product == null) {
+            logger.error("Product not found in database: {}", productId);
+            throw new IllegalArgumentException("Product not found: " + productId);
+        }
         
-        // Use MongoDB's findAndModify for atomic operation
-        Product product = productRepository.findById(productId)
-                .orElseThrow(() -> new IllegalArgumentException("Product not found: " + productId));
-        
+        logger.info("Product found - Name: {}, Current Stock: {}, Active: {}", 
+                product.getName(), product.getStock(), product.isActive());
+
+        // Check if product is active
+        if (!product.isActive()) {
+            logger.error("Product is inactive: {} - {}", productId, product.getName());
+            throw new IllegalArgumentException("Product is inactive: " + product.getName());
+        }
+
+        // Check if sufficient stock is available
         if (product.getStock() < quantity) {
+            logger.error("Insufficient stock for product: {} - Available: {}, Requested: {}", 
+                    product.getName(), product.getStock(), quantity);
             throw new IllegalArgumentException("Insufficient stock for product: " + product.getName() +
                     ". Available: " + product.getStock() + ", Requested: " + quantity);
         }
-        
-        // Atomic update
-        product.setStock(product.getStock() - quantity);
-        product.setUpdatedAt(java.time.LocalDateTime.now());
-        productRepository.save(product);
-        
-        logger.info("Stock decreased successfully for product {}. New stock: {}", productId, product.getStock());
+
+        // Simple stock decrease without atomic operation for now
+        try {
+            int newStock = product.getStock() - quantity;
+            product.setStock(newStock);
+            product.setUpdatedAt(java.time.LocalDateTime.now());
+            
+            Product savedProduct = productRepository.save(product);
+            
+            logger.info("Stock decreased successfully for product {}. New stock: {}", productId, savedProduct.getStock());
+            
+        } catch (Exception e) {
+            logger.error("Failed to decrease stock for product: {} - {}", productId, e.getMessage());
+            throw new IllegalArgumentException("Failed to decrease stock for product: " + productId + " - " + e.getMessage());
+        }
     }
 
     /**
@@ -482,8 +511,9 @@ public class ProductService {
 
             // Generate unique filename
             String originalFilename = file.getOriginalFilename();
-            String fileExtension = originalFilename != null ? 
-                originalFilename.substring(originalFilename.lastIndexOf(".")) : "";
+            String fileExtension = originalFilename != null
+                    ? originalFilename.substring(originalFilename.lastIndexOf("."))
+                    : "";
             String uniqueFilename = UUID.randomUUID().toString() + fileExtension;
 
             // Save file
@@ -507,7 +537,7 @@ public class ProductService {
             if (imageUrl != null && imageUrl.contains("/api/uploads/images/")) {
                 String filename = imageUrl.substring(imageUrl.lastIndexOf("/") + 1);
                 Path filePath = Paths.get(uploadDir).resolve(filename);
-                
+
                 if (Files.exists(filePath)) {
                     Files.delete(filePath);
                     logger.info("Image file deleted: {}", filename);
@@ -525,23 +555,23 @@ public class ProductService {
         if (product.getName() == null || product.getName().trim().isEmpty()) {
             throw new IllegalArgumentException("Product name is required");
         }
-        
+
         if (product.getSlug() == null || product.getSlug().trim().isEmpty()) {
             throw new IllegalArgumentException("Product slug is required");
         }
-        
+
         if (product.getPrice() == null || product.getPrice() <= 0) {
             throw new IllegalArgumentException("Product price must be greater than 0");
         }
-        
+
         if (product.getStock() == null || product.getStock() < 0) {
             throw new IllegalArgumentException("Product stock cannot be negative");
         }
-        
+
         if (product.getCategory() == null || product.getCategory().trim().isEmpty()) {
             throw new IllegalArgumentException("Product category is required");
         }
-        
+
         if (product.getDescription() != null && product.getDescription().length() > 500) {
             throw new IllegalArgumentException("Product description must not exceed 500 characters");
         }

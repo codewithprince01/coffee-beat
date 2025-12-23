@@ -4,8 +4,6 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.index.Indexed;
 
-import jakarta.validation.constraints.DecimalMin;
-import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -103,6 +101,15 @@ public class Order {
 
     @org.springframework.data.annotation.Transient
     private String customerName;
+
+    @org.springframework.data.annotation.Transient
+    private String assignedChefName;
+
+    @org.springframework.data.annotation.Transient
+    private String assignedWaiterName;
+
+    @org.springframework.data.annotation.Transient
+    private Booking tableBooking;
 
     private String notes;
 
@@ -371,6 +378,30 @@ public class Order {
 
     public void setCustomerName(String customerName) {
         this.customerName = customerName;
+    }
+
+    public String getAssignedChefName() {
+        return assignedChefName;
+    }
+
+    public void setAssignedChefName(String assignedChefName) {
+        this.assignedChefName = assignedChefName;
+    }
+
+    public String getAssignedWaiterName() {
+        return assignedWaiterName;
+    }
+
+    public void setAssignedWaiterName(String assignedWaiterName) {
+        this.assignedWaiterName = assignedWaiterName;
+    }
+
+    public Booking getTableBooking() {
+        return tableBooking;
+    }
+
+    public void setTableBooking(Booking tableBooking) {
+        this.tableBooking = tableBooking;
     }
 
     public String getNotes() {

@@ -27,13 +27,13 @@ const WaiterTables = () => {
   const fetchTablesAndBookings = async () => {
     try {
       setLoading(true)
-      
+
       // Try to get real booking data from orders API (since orders work)
       console.log('Fetching real data from working endpoints')
-      
+
       let bookingsData = []
       const token = authService.getAdminToken()
-      
+
       // Try to get booking-related data from orders endpoint
       try {
         const ordersResponse = await fetch('http://localhost:8081/api/orders', {
@@ -42,22 +42,22 @@ const WaiterTables = () => {
             'Content-Type': 'application/json'
           }
         })
-        
+
         if (ordersResponse.ok) {
           const ordersJson = await ordersResponse.json()
           const ordersData = ordersJson.content || ordersJson || []
           console.log('Orders fetched, looking for booking data:', ordersData.length)
           console.log('Sample order data:', ordersData[0])
-          
+
           // Extract booking information from orders (any order with tableNumber)
           bookingsData = ordersData
-            .filter(order => 
-              order.tableNumber && 
-              (order.bookingType === 'TABLE_BOOKING' || 
-               order.bookingType === 'DINE_IN' ||
-               order.items?.length === 0 ||
-               order.specialInstructions?.includes('Booking') ||
-               order.specialInstructions?.includes('Table'))
+            .filter(order =>
+              order.tableNumber &&
+              (order.bookingType === 'TABLE_BOOKING' ||
+                order.bookingType === 'DINE_IN' ||
+                order.items?.length === 0 ||
+                order.specialInstructions?.includes('Booking') ||
+                order.specialInstructions?.includes('Table'))
             )
             .map(order => {
               // Extract people count more reliably
@@ -68,25 +68,25 @@ const WaiterTables = () => {
                 const match = order.specialInstructions.match(/(\d+)\s*(guests|people|persons)/i)
                 if (match) peopleCount = parseInt(match[1])
               }
-              
+
               // Format time slot for human readability
               let timeSlotDisplay = 'Not specified'
               if (order.timeSlot) {
                 const timeSlotDate = new Date(order.timeSlot)
-                timeSlotDisplay = timeSlotDate.toLocaleTimeString('en-US', { 
-                  hour: 'numeric', 
+                timeSlotDisplay = timeSlotDate.toLocaleTimeString('en-US', {
+                  hour: 'numeric',
                   minute: '2-digit',
-                  hour12: true 
+                  hour12: true
                 })
               } else if (order.createdAt) {
                 const createdDate = new Date(order.createdAt)
-                timeSlotDisplay = createdDate.toLocaleTimeString('en-US', { 
-                  hour: 'numeric', 
+                timeSlotDisplay = createdDate.toLocaleTimeString('en-US', {
+                  hour: 'numeric',
                   minute: '2-digit',
-                  hour12: true 
+                  hour12: true
                 })
               }
-              
+
               // Determine booking status
               let status = 'BOOKED'
               if (order.status === 'COMPLETED' || order.status === 'SERVED') {
@@ -96,7 +96,7 @@ const WaiterTables = () => {
               } else if (order.status === 'PREPARING' || order.status === 'READY_FOR_SERVICE') {
                 status = 'OCCUPIED'
               }
-              
+
               return {
                 id: order.id,
                 customerName: order.customerName || `Guest ${order.userId?.slice(-8).toUpperCase()}`,
@@ -118,38 +118,38 @@ const WaiterTables = () => {
                 createdAt: order.createdAt
               }
             })
-          
+
           console.log('Bookings extracted from orders:', bookingsData.length)
           console.log('Sample booking data:', bookingsData[0])
         }
       } catch (error) {
         console.log('Orders API failed, no booking data available')
       }
-      
+
       // If no booking data from orders, skip direct booking API call (it's failing with 403)
       if (bookingsData.length === 0) {
         console.log('No booking data available, using empty bookings list')
       }
-      
+
       // Filter out cleared bookings
       bookingsData = bookingsData.filter(booking => {
         const isCleared = clearedBookings.includes(booking.id)
         return !isCleared
       })
-      
+
       // Sort bookings by creation time (most recent first)
       bookingsData.sort((a, b) => {
         const dateA = new Date(a.createdAt || a.bookingDate || a.timeSlot || 0)
         const dateB = new Date(b.createdAt || b.bookingDate || b.timeSlot || 0)
         return dateB.getTime() - dateA.getTime()
       })
-      
+
       const tablesData = generateDefaultTables()
-      
+
       setTables(tablesData)
       setBookings(bookingsData)
       console.log('Final bookings loaded:', bookingsData.length)
-      
+
       // Debug: Log all table statuses after setting state
       setTimeout(() => {
         tablesData.forEach(table => {
@@ -157,7 +157,7 @@ const WaiterTables = () => {
           console.log(`Table ${table.number} status:`, status.status, 'Booking:', status.booking?.id)
         })
       }, 100)
-      
+
     } catch (error) {
       console.error('Failed to load tables and bookings:', error)
       setTables(generateDefaultTables())
@@ -183,44 +183,44 @@ const WaiterTables = () => {
   const handleClearTable = async (tableId, bookingId) => {
     try {
       console.log('Clearing table:', tableId, 'booking:', bookingId)
-      
+
       // Add booking to cleared bookings list and save to localStorage
       if (bookingId) {
         const newClearedBookings = [...clearedBookings, bookingId]
         setClearedBookings(newClearedBookings)
         localStorage.setItem('clearedBookings', JSON.stringify(newClearedBookings))
         console.log('Added booking to cleared list:', bookingId)
-        
+
         // Dispatch custom event to notify customer dashboard
-        window.dispatchEvent(new CustomEvent('tableCleared', { 
-          detail: { bookingId: bookingId } 
+        window.dispatchEvent(new CustomEvent('tableCleared', {
+          detail: { bookingId: bookingId }
         }))
         console.log('Dispatched tableCleared event for booking:', bookingId)
       }
-      
+
       // Show success toast immediately
       const toast = document.createElement('div')
       toast.className = 'fixed top-4 right-4 bg-green-500 text-white px-6 py-3 rounded-lg shadow-lg z-50'
       toast.textContent = 'Table cleared successfully!'
       document.body.appendChild(toast)
-      
+
       // Remove toast after 3 seconds
       setTimeout(() => {
         if (toast.parentNode) {
           toast.parentNode.removeChild(toast)
         }
       }, 3000)
-      
+
       console.log('Table cleared and saved to localStorage')
     } catch (error) {
       console.error('Failed to clear table:', error)
-      
+
       // Show error toast
       const toast = document.createElement('div')
       toast.className = 'fixed top-4 right-4 bg-red-500 text-white px-6 py-3 rounded-lg shadow-lg z-50'
       toast.textContent = 'Failed to clear table. Please try again.'
       document.body.appendChild(toast)
-      
+
       // Remove toast after 3 seconds
       setTimeout(() => {
         if (toast.parentNode) {
@@ -236,7 +236,7 @@ const WaiterTables = () => {
       const getTimeSlotDateTime = (date, timeSlot) => {
         const baseDate = new Date(date)
         // Set to local time to avoid timezone issues
-        switch(timeSlot) {
+        switch (timeSlot) {
           case 'MORNING':
             baseDate.setHours(9, 0, 0, 0) // 9:00 AM
             break
@@ -258,7 +258,7 @@ const WaiterTables = () => {
         const seconds = String(baseDate.getSeconds()).padStart(2, '0')
         return `${year}-${month}-${day}T${hours}:${minutes}:${seconds}`
       }
-      
+
       // Use the exact same data format as customer
       const bookingServiceData = {
         customerName: bookingData.customerName,
@@ -266,27 +266,28 @@ const WaiterTables = () => {
         customerPhone: bookingData.customerPhone || null,
         tableNumber: tables.find(t => t.id === parseInt(bookingData.tableId))?.number || 'T1',
         peopleCount: bookingData.numberOfGuests,
-        timeSlot: getTimeSlotDateTime(bookingData.bookingDate || new Date().toISOString().split('T')[0], 
-                                    bookingData.bookingTimeSlot || 'AFTERNOON'),
+        timeSlot: getTimeSlotDateTime(bookingData.bookingDate || new Date().toISOString().split('T')[0],
+          bookingData.bookingTimeSlot || 'AFTERNOON'),
         specialRequests: bookingData.specialRequests || null,
         status: 'BOOKED',
-        userId: "6931bb3ad41b96691ca6ad27" // Use same userId as customer
+        status: 'BOOKED',
+        userId: authService.getCurrentUser()?.id // Use current user ID
       }
-      
+
       console.log('Creating booking with data:', bookingServiceData)
-      
+
       // Use bookingService which handles authentication properly (same as customer)
       await bookingService.createBooking(bookingServiceData)
-      
+
       toast.success('Booking created successfully!')
       setShowBookingModal(false)
       fetchTablesAndBookings()
     } catch (error) {
       console.error('Failed to create booking:', error)
       console.error('Error response:', error.response?.data)
-      
+
       let errorMessage = 'Failed to create booking. Please try again.'
-      
+
       // Handle specific error cases
       if (error.response?.status === 409) {
         // Conflict error - likely duplicate booking
@@ -303,39 +304,39 @@ const WaiterTables = () => {
       } else if (error.message) {
         errorMessage = error.message
       }
-      
+
       toast.error(errorMessage)
     }
   }
 
   const getTableStatus = (tableId) => {
     const tableNumber = tables.find(t => t.id === tableId)?.number
-    
+
     // Check for active bookings on this table (exclude CANCELLED and cleared bookings)
-    const tableBooking = bookings.find(booking => 
-      booking.tableNumber === tableNumber && 
+    const tableBooking = bookings.find(booking =>
+      booking.tableNumber === tableNumber &&
       booking.status !== 'CANCELLED' &&
       !clearedBookings.includes(booking.id)
     )
-    
+
     if (tableBooking) {
       const now = new Date()
       const bookingDate = new Date(tableBooking.timeSlot || tableBooking.bookingDate || tableBooking.createdAt)
-      
+
       console.log(`Table ${tableNumber} has booking:`, tableBooking)
       console.log(`Booking date:`, bookingDate, `Current time:`, now)
       console.log(`Booking status:`, tableBooking.status)
-      
+
       // Check if booking is in active state
-      const isActiveBooking = tableBooking.status === 'OCCUPIED' || 
-                             tableBooking.status === 'BOOKED' ||
-                             tableBooking.status === 'CONFIRMED' ||
-                             tableBooking.status === 'RESERVED'
-      
+      const isActiveBooking = tableBooking.status === 'OCCUPIED' ||
+        tableBooking.status === 'BOOKED' ||
+        tableBooking.status === 'CONFIRMED' ||
+        tableBooking.status === 'RESERVED'
+
       // Check if booking is for today
       const today = new Date()
       const isBookingToday = bookingDate.toDateString() === today.toDateString()
-      
+
       if (isActiveBooking && isBookingToday) {
         // Get time slot from booking hour
         const bookingHour = bookingDate.getHours()
@@ -347,25 +348,25 @@ const WaiterTables = () => {
         } else if (bookingHour >= 17 && bookingHour < 22) {
           timeSlot = 'EVENING'   // 5 PM - 10 PM
         }
-        
+
         // Get time slot ranges
         const getTimeSlotRange = (slot) => {
-          switch(slot) {
+          switch (slot) {
             case 'MORNING': return { start: 8, end: 12 }   // 8 AM - 12 PM
             case 'AFTERNOON': return { start: 12, end: 17 }  // 12 PM - 5 PM
             case 'EVENING': return { start: 17, end: 22 }    // 5 PM - 10 PM
             default: return { start: 0, end: 24 }
           }
         }
-        
+
         const slotRange = getTimeSlotRange(timeSlot)
         const bookingStartTime = new Date(bookingDate)
         bookingStartTime.setHours(slotRange.start, 0, 0, 0)
         const bookingEndTime = new Date(bookingDate)
         bookingEndTime.setHours(slotRange.end, 0, 0, 0)
-        
+
         console.log(`Time slot: ${timeSlot}, Start: ${bookingStartTime}, End: ${bookingEndTime}, Now: ${now}`)
-        
+
         // If current time is before booking time slot, show as RESERVED
         if (now < bookingStartTime) {
           console.log(`Table ${tableNumber} is RESERVED (booking for later today)`)
@@ -376,7 +377,7 @@ const WaiterTables = () => {
             textColor: 'text-white'
           }
         }
-        
+
         // If current time is within booking time slot, show as OCCUPIED
         if (now >= bookingStartTime && now < bookingEndTime) {
           console.log(`Table ${tableNumber} is OCCUPIED (booking time is now)`)
@@ -387,14 +388,14 @@ const WaiterTables = () => {
             textColor: 'text-white'
           }
         }
-        
+
         // If current time is after booking time slot but still today, table is AVAILABLE
         console.log(`Table ${tableNumber} booking time has passed, table is available`)
       } else {
         console.log(`Table ${tableNumber} booking is not active or not for today`)
       }
     }
-    
+
     console.log(`Table ${tableNumber} is available`)
     return {
       status: 'AVAILABLE',
@@ -405,7 +406,7 @@ const WaiterTables = () => {
   }
 
   const getStatusColor = (status) => {
-    switch(status) {
+    switch (status) {
       case 'AVAILABLE': return 'bg-green-100 text-green-800'
       case 'OCCUPIED': return 'bg-red-100 text-red-800'
       case 'RESERVED': return 'bg-yellow-100 text-yellow-800'
@@ -458,21 +459,19 @@ const WaiterTables = () => {
           <div className="flex space-x-4">
             <button
               onClick={() => setViewMode('grid')}
-              className={`px-4 py-2 rounded-lg transition-colors ${
-                viewMode === 'grid' 
-                  ? 'bg-blue-600 text-white' 
+              className={`px-4 py-2 rounded-lg transition-colors ${viewMode === 'grid'
+                  ? 'bg-blue-600 text-white'
                   : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-              }`}
+                }`}
             >
               Grid View
             </button>
             <button
               onClick={() => setViewMode('list')}
-              className={`px-4 py-2 rounded-lg transition-colors ${
-                viewMode === 'list' 
-                  ? 'bg-blue-600 text-white' 
+              className={`px-4 py-2 rounded-lg transition-colors ${viewMode === 'list'
+                  ? 'bg-blue-600 text-white'
                   : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-              }`}
+                }`}
             >
               List View
             </button>
@@ -562,7 +561,7 @@ const WaiterTables = () => {
                       key={table.id}
                       className={`relative bg-white rounded-lg shadow-md overflow-hidden cursor-pointer transform transition-transform hover:scale-105`}
                       onClick={() => {
-                        setSelectedTable({...table, ...tableStatus})
+                        setSelectedTable({ ...table, ...tableStatus })
                         setShowTableDetails(true)
                       }}
                     >
@@ -653,7 +652,7 @@ const WaiterTables = () => {
                         <div className="flex space-x-2">
                           <button
                             onClick={() => {
-                              setSelectedTable({...table, ...tableStatus})
+                              setSelectedTable({ ...table, ...tableStatus })
                               setShowTableDetails(true)
                             }}
                             className="text-blue-600 hover:text-blue-900"
@@ -664,7 +663,7 @@ const WaiterTables = () => {
                             <button
                               onClick={(e) => {
                                 e.stopPropagation()
-                                setSelectedTable({...table, ...tableStatus})
+                                setSelectedTable({ ...table, ...tableStatus })
                                 setShowBookingModal(true)
                               }}
                               className="text-green-600 hover:text-green-900"
@@ -687,7 +686,7 @@ const WaiterTables = () => {
                             <button
                               onClick={(e) => {
                                 e.stopPropagation()
-                                setSelectedTable({...table, ...tableStatus})
+                                setSelectedTable({ ...table, ...tableStatus })
                                 setShowTableDetails(true)
                               }}
                               className="text-blue-600 hover:text-blue-900"
@@ -881,7 +880,7 @@ const CreateBookingForm = ({ tables, onSubmit, onCancel }) => {
   const handleSubmit = async (e) => {
     e.preventDefault()
     setLoading(true)
-    
+
     if (!formData.customerName || !formData.tableId || !formData.bookingDate || !formData.bookingTimeSlot || !formData.numberOfGuests) {
       alert('Please fill all required fields')
       setLoading(false)
@@ -909,7 +908,7 @@ const CreateBookingForm = ({ tables, onSubmit, onCancel }) => {
             type="text"
             required
             value={formData.customerName}
-            onChange={(e) => setFormData({...formData, customerName: e.target.value})}
+            onChange={(e) => setFormData({ ...formData, customerName: e.target.value })}
             className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500"
           />
         </div>
@@ -918,7 +917,7 @@ const CreateBookingForm = ({ tables, onSubmit, onCancel }) => {
           <input
             type="tel"
             value={formData.customerPhone}
-            onChange={(e) => setFormData({...formData, customerPhone: e.target.value})}
+            onChange={(e) => setFormData({ ...formData, customerPhone: e.target.value })}
             className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500"
           />
         </div>
@@ -930,7 +929,7 @@ const CreateBookingForm = ({ tables, onSubmit, onCancel }) => {
           <input
             type="email"
             value={formData.customerEmail}
-            onChange={(e) => setFormData({...formData, customerEmail: e.target.value})}
+            onChange={(e) => setFormData({ ...formData, customerEmail: e.target.value })}
             className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500"
           />
         </div>
@@ -942,7 +941,7 @@ const CreateBookingForm = ({ tables, onSubmit, onCancel }) => {
             max="12"
             required
             value={formData.numberOfGuests}
-            onChange={(e) => setFormData({...formData, numberOfGuests: parseInt(e.target.value)})}
+            onChange={(e) => setFormData({ ...formData, numberOfGuests: parseInt(e.target.value) })}
             className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500"
           />
         </div>
@@ -954,7 +953,7 @@ const CreateBookingForm = ({ tables, onSubmit, onCancel }) => {
           <select
             required
             value={formData.tableId}
-            onChange={(e) => setFormData({...formData, tableId: parseInt(e.target.value)})}
+            onChange={(e) => setFormData({ ...formData, tableId: parseInt(e.target.value) })}
             className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500"
           >
             <option value="">Select a table</option>
@@ -972,7 +971,7 @@ const CreateBookingForm = ({ tables, onSubmit, onCancel }) => {
             required
             min={new Date().toISOString().split('T')[0]}
             value={formData.bookingDate}
-            onChange={(e) => setFormData({...formData, bookingDate: e.target.value})}
+            onChange={(e) => setFormData({ ...formData, bookingDate: e.target.value })}
             className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500"
           />
         </div>
@@ -983,7 +982,7 @@ const CreateBookingForm = ({ tables, onSubmit, onCancel }) => {
         <select
           required
           value={formData.bookingTimeSlot}
-          onChange={(e) => setFormData({...formData, bookingTimeSlot: e.target.value})}
+          onChange={(e) => setFormData({ ...formData, bookingTimeSlot: e.target.value })}
           className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500"
         >
           <option value="">Select a time slot</option>
@@ -998,7 +997,7 @@ const CreateBookingForm = ({ tables, onSubmit, onCancel }) => {
         <textarea
           rows={3}
           value={formData.specialRequests}
-          onChange={(e) => setFormData({...formData, specialRequests: e.target.value})}
+          onChange={(e) => setFormData({ ...formData, specialRequests: e.target.value })}
           className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500"
         />
       </div>

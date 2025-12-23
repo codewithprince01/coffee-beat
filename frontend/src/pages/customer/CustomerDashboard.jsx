@@ -6,6 +6,7 @@ import { bookingService } from '../../services/bookingService'
 import { authService } from '../../services/authService'
 import { productService } from '../../services/productService'
 import { LoadingSpinner } from '../../components/ui/LoadingSpinner'
+import { FeedbackSection } from '../../components/FeedbackSection'
 import { Heart, ShoppingCart, Plus, RefreshCw } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { getStoredImage, getUploadedImage } from '../../utils/imageUpload'
@@ -650,6 +651,9 @@ export const CustomerDashboard = () => {
           </div>
         )}
       </div>
+
+      {/* Feedback Section */}
+      <FeedbackSection />
 
       {/* Product Details Modal */}
       {showProductModal && selectedProduct && (

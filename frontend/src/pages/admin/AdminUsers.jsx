@@ -25,7 +25,7 @@ const AdminUsers = () => {
     try {
       setLoading(true)
       console.log('Fetching admin users...')
-      
+
       let usersData = []
       try {
         const data = await adminService.getAllUsers()
@@ -34,7 +34,7 @@ const AdminUsers = () => {
       } catch (apiError) {
         console.error('API failed, using sample data:', apiError)
         toast.error('Failed to fetch users. Using sample data.')
-        
+
         // Sample data for testing
         usersData = [
           {
@@ -71,10 +71,10 @@ const AdminUsers = () => {
           }
         ]
       }
-      
+
       setUsers(usersData)
       console.log('Admin users loaded:', usersData.length)
-      
+
     } catch (error) {
       console.error('Failed to fetch users:', error)
       toast.error('Failed to load users')
@@ -89,7 +89,7 @@ const AdminUsers = () => {
       // Check if user is authenticated and has admin role
       const token = localStorage.getItem('token');
       let user = null;
-      
+
       const userData = localStorage.getItem('user');
       if (userData && userData !== 'undefined' && userData !== 'null') {
         try {
@@ -101,32 +101,32 @@ const AdminUsers = () => {
       } else {
         user = {};
       }
-      
+
       console.log('Current user:', user);
       console.log('Token exists:', !!token);
       console.log('User role:', user.role);
       console.log('Raw user data from localStorage:', userData);
-      
+
       if (!token) {
         toast.error('Please login first');
         return;
       }
-      
+
       // If user role is not found, try to get current user from API
       let userRole = user.role;
       if (!userRole) {
         try {
-          const response = await fetch('http://localhost:8080/api/auth/me', {
+          const response = await fetch('http://localhost:8081/api/auth/me', {
             headers: {
               'Authorization': `Bearer ${token}`
             }
           });
-          
+
           if (response.ok) {
             const currentUser = await response.json();
             userRole = currentUser.role;
             user = currentUser;
-            
+
             // Update localStorage with fresh user data
             localStorage.setItem('user', JSON.stringify(currentUser));
             console.log('Updated user from API:', currentUser);
@@ -135,19 +135,19 @@ const AdminUsers = () => {
           console.error('Failed to fetch current user:', apiError);
         }
       }
-      
+
       // Check multiple role formats
       if (userRole !== 'ROLE_ADMIN' && userRole !== 'ADMIN') {
         toast.error(`Only admin users can invite staff. Your role: ${userRole || 'Not found'}. Please login as admin.`);
         return;
       }
-      
+
       await adminService.createInviteToken(inviteData.email, inviteData.role)
       toast.success('Invite sent successfully! Email sent to ' + inviteData.email)
       setShowCreateModal(false)
     } catch (error) {
       console.error('Failed to invite staff:', error)
-      
+
       if (error.response?.status === 401) {
         toast.error('Authentication failed. Please login again.')
         // Clear tokens and redirect to login
@@ -190,10 +190,10 @@ const AdminUsers = () => {
         updatedUser = await adminService.activateUser(userId)
         toast.success('User activated successfully')
       }
-      
+
       // Update user in local state without full refresh
-      setUsers(prevUsers => 
-        prevUsers.map(user => 
+      setUsers(prevUsers =>
+        prevUsers.map(user =>
           user.id === userId ? { ...user, active: updatedUser.active } : user
         )
       )

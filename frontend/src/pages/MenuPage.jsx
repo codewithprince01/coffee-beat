@@ -293,11 +293,11 @@ export const MenuPage = () => {
           const keysToKeep = ['token', 'refreshToken', 'user']
           const allKeys = Object.keys(localStorage)
           const keysToRemove = allKeys.filter(key => !keysToKeep.includes(key))
-          
+
           keysToRemove.forEach(key => {
             localStorage.removeItem(key)
           })
-          
+
           // Try saving minimal cart data
           const minimalCart = cartData.map(item => ({
             id: item.id,
@@ -321,7 +321,7 @@ export const MenuPage = () => {
       const savedFavorites = localStorage.getItem('favorites')
       if (savedFavorites) {
         const favoriteIds = JSON.parse(savedFavorites)
-        
+
         // Check if stored data is old format (full objects) or new format (IDs only)
         if (favoriteIds.length > 0 && typeof favoriteIds[0] === 'object') {
           // Old format - convert to new format
@@ -435,20 +435,20 @@ export const MenuPage = () => {
 
     if (existingItem) {
       const newQuantity = existingItem.quantity + quantity
-      
+
       // Check if adding would exceed available stock
       if (newQuantity > product.stock) {
         toast.error(`Only ${product.stock} available in stock`)
         return
       }
-      
+
       newCart = cart.map(item =>
         item.id === product.id
           ? { ...item, quantity: newQuantity }
           : item
       )
     } else {
-      newCart = [...cart, { ...product, quantity }]
+      newCart = [...cart, { ...product, productId: product.id, quantity }]
     }
 
     setCart(newCart)
@@ -499,6 +499,9 @@ export const MenuPage = () => {
     return cart.reduce((total, item) => total + (item.price * item.quantity), 0)
   }
 
+  const [isPlacingOrder, setIsPlacingOrder] = useState(false)
+
+  // ... (in handlePlaceOrder)
   const handlePlaceOrder = async () => {
     if (!showAddressInput) {
       setShowAddressInput(true)
@@ -516,6 +519,8 @@ export const MenuPage = () => {
       navigate('/login')
       return
     }
+
+    setIsPlacingOrder(true)
 
     try {
       // Prepare order data
@@ -542,24 +547,19 @@ export const MenuPage = () => {
       }
 
       console.log('Creating order with data:', orderData)
-      console.log('User object:', user)
-      console.log('User ID:', user?.id || user?.sub || 'anonymous')
-      console.log('Is authenticated:', isAuthenticated)
-      console.log('Token in localStorage:', localStorage.getItem('token'))
-      
+
       // Save order to database
       const response = await orderService.createOrder(orderData)
       console.log('Order created successfully:', response)
-      console.log('Order response ID:', response.id)
-      
+
       // Verify order was saved by checking if it has an ID
       if (!response.id) {
         throw new Error('Order was not saved properly - no ID returned')
       }
-      
+
       // Show order confirmation
       setOrderPlaced(true)
-      
+
       setTimeout(() => {
         clearCart()
         setIsCartOpen(false)
@@ -568,26 +568,25 @@ export const MenuPage = () => {
         setOrderPlaced(false)
         toast.success(`Order placed successfully! Order ID: ${response.id}. Cash on Delivery.`)
       }, 3000)
-      
+
     } catch (error) {
       console.error('Failed to place order:', error)
-      console.error('Error response:', error.response?.data)
-      console.error('Error status:', error.response?.status)
-      console.error('Error message:', error.message)
-      
+
       if (error.response?.status === 401) {
         toast.error('Session expired. Please login again.')
         navigate('/login')
-      } else if (error.response?.status === 400) {
-        toast.error('Invalid order data. Please try again.')
-      } else if (error.response?.status === 403) {
-        toast.error('Access denied. Please login with proper credentials.')
-        navigate('/login')
+      } else if (error.response?.status === 409) {
+        const errorMsg = error.response?.data?.error || 'Item out of stock or unavailable'
+        toast.error(errorMsg)
       } else {
-        toast.error('Failed to place order. Please try again.')
+        toast.error(error.message || 'Failed to place order. Please try again.')
       }
+    } finally {
+      setIsPlacingOrder(false)
     }
   }
+
+
 
   const viewProductDetails = (product) => {
     setSelectedProduct(product)
@@ -883,10 +882,17 @@ export const MenuPage = () => {
                     {/* Buy/Place Order Button */}
                     <button
                       onClick={handlePlaceOrder}
-                      disabled={showAddressInput && !address.trim()}
-                      className="w-full py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors font-medium"
+                      disabled={(showAddressInput && !address.trim()) || isPlacingOrder}
+                      className="w-full py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors font-medium flex justify-center items-center"
                     >
-                      {!showAddressInput ? 'Buy / Place Order' : 'Save Address & Continue'}
+                      {isPlacingOrder ? (
+                        <>
+                          <LoadingSpinner size="small" color="white" className="mr-2" />
+                          Placing Order...
+                        </>
+                      ) : (
+                        !showAddressInput ? 'Buy / Place Order' : 'Save Address & Continue'
+                      )}
                     </button>
 
                     {showAddressInput && (

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
-import { ShoppingCart, User, Menu, X, Sun, Moon, LogOut, Coffee } from 'lucide-react'
+import { ShoppingCart, User, Menu, X, Sun, Moon, LogOut, Coffee, Calendar, MessageSquare, Home, Utensils, Info } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import toast from 'react-hot-toast'
 
@@ -23,7 +23,7 @@ export const Navbar = () => {
   useEffect(() => {
     const currentTheme = localStorage.getItem('theme')
     const shouldBeDark = currentTheme === 'dark'
-    
+
     // Only update if theme is actually different
     if (isDarkMode !== shouldBeDark) {
       document.documentElement.classList.toggle('dark', shouldBeDark)
@@ -48,7 +48,7 @@ export const Navbar = () => {
     }
 
     loadCart()
-    
+
     // Listen for cart updates
     const handleStorageChange = () => {
       loadCart()
@@ -56,7 +56,7 @@ export const Navbar = () => {
 
     window.addEventListener('storage', handleStorageChange)
     window.addEventListener('cartUpdated', handleStorageChange)
-    
+
     return () => {
       window.removeEventListener('storage', handleStorageChange)
       window.removeEventListener('cartUpdated', handleStorageChange)
@@ -118,44 +118,64 @@ export const Navbar = () => {
               <>
                 <Link
                   to="/"
-                  className={`text-coffee-medium-roast dark:text-coffee-latte hover:text-coffee-caramel dark:hover:text-coffee-cream px-3 py-2 rounded-md text-sm font-medium transition-all duration-300 hover:bg-coffee-cream/50 dark:hover:bg-coffee-mocha/50 ${
-                    location.pathname === '/' ? 'text-coffee-caramel dark:text-coffee-cream bg-coffee-cream/50 dark:bg-coffee-mocha/50' : ''
-                  }`}
+                  className={`flex items-center space-x-2 px-3 py-2 rounded-md text-sm font-medium transition-all duration-300 text-coffee-medium-roast dark:text-coffee-latte hover:text-coffee-caramel dark:hover:text-coffee-cream hover:bg-coffee-cream/50 dark:hover:bg-coffee-mocha/50 ${location.pathname === '/' ? 'text-coffee-caramel dark:text-coffee-cream bg-coffee-cream/50 dark:bg-coffee-mocha/50' : ''
+                    }`}
                 >
-                  Home
+                  <Home className="h-4 w-4" />
+                  <span>Home</span>
                 </Link>
                 <Link
                   to="/menu"
-                  className={`text-coffee-medium-roast dark:text-coffee-latte hover:text-coffee-caramel dark:hover:text-coffee-cream px-3 py-2 rounded-md text-sm font-medium transition-all duration-300 hover:bg-coffee-cream/50 dark:hover:bg-coffee-mocha/50 ${
-                    location.pathname === '/menu' ? 'text-coffee-caramel dark:text-coffee-cream bg-coffee-cream/50 dark:bg-coffee-mocha/50' : ''
-                  }`}
+                  className={`flex items-center space-x-2 px-3 py-2 rounded-md text-sm font-medium transition-all duration-300 text-coffee-medium-roast dark:text-coffee-latte hover:text-coffee-caramel dark:hover:text-coffee-cream hover:bg-coffee-cream/50 dark:hover:bg-coffee-mocha/50 ${location.pathname === '/menu' ? 'text-coffee-caramel dark:text-coffee-cream bg-coffee-cream/50 dark:bg-coffee-mocha/50' : ''
+                    }`}
                 >
-                  Menu
+                  <Utensils className="h-4 w-4" />
+                  <span>Menu</span>
                 </Link>
+
+                {/* Book Table button - only for authenticated customers */}
+                {isAuthenticated && (user?.role === 'customer' || user?.role === 'ROLE_CUSTOMER') && (
+                  <>
+                    <Link
+                      to="/book-table"
+                      className="flex items-center space-x-2 px-3 py-2 rounded-md text-sm font-medium text-coffee-medium-roast dark:text-coffee-latte hover:text-coffee-caramel dark:hover:text-coffee-cream hover:bg-coffee-cream/50 dark:hover:bg-coffee-mocha/50 transition-all duration-300"
+                    >
+                      <Calendar className="h-4 w-4" />
+                      <span>Book Table</span>
+                    </Link>
+                    <Link
+                      to="/my-feedback"
+                      className="flex items-center space-x-2 px-3 py-2 rounded-md text-sm font-medium text-coffee-medium-roast dark:text-coffee-latte hover:text-coffee-caramel dark:hover:text-coffee-cream hover:bg-coffee-cream/50 dark:hover:bg-coffee-mocha/50 transition-all duration-300"
+                    >
+                      <MessageSquare className="h-4 w-4" />
+                      <span>Feedback</span>
+                    </Link>
+                  </>
+                )}
+
                 <Link
                   to="/about"
-                  className={`text-coffee-medium-roast dark:text-coffee-latte hover:text-coffee-caramel dark:hover:text-coffee-cream px-3 py-2 rounded-md text-sm font-medium transition-all duration-300 hover:bg-coffee-cream/50 dark:hover:bg-coffee-mocha/50 ${
-                    location.pathname === '/about' ? 'text-coffee-caramel dark:text-coffee-cream bg-coffee-cream/50 dark:bg-coffee-mocha/50' : ''
-                  }`}
+                  className={`flex items-center space-x-2 px-3 py-2 rounded-md text-sm font-medium transition-all duration-300 text-coffee-medium-roast dark:text-coffee-latte hover:text-coffee-caramel dark:hover:text-coffee-cream hover:bg-coffee-cream/50 dark:hover:bg-coffee-mocha/50 ${location.pathname === '/about' ? 'text-coffee-caramel dark:text-coffee-cream bg-coffee-cream/50 dark:bg-coffee-mocha/50' : ''
+                    }`}
                 >
-                  About
+                  <Info className="h-4 w-4" />
+                  <span>About</span>
                 </Link>
               </>
             )}
-            
+
             {/* Admin/Chef/Waiter Navigation - Only Dashboard */}
             {isAuthenticated && (user?.role === 'admin' || user?.role === 'ROLE_ADMIN' || user?.role === 'chef' || user?.role === 'ROLE_CHEF' || user?.role === 'waiter' || user?.role === 'ROLE_WAITER') && (
               <Link
                 to="/dashboard"
-                className={`text-coffee-medium-roast dark:text-coffee-latte hover:text-coffee-caramel dark:hover:text-coffee-cream px-3 py-2 rounded-md text-sm font-medium transition-all duration-300 hover:bg-coffee-cream/50 dark:hover:bg-coffee-mocha/50 ${
-                  location.pathname.startsWith('/dashboard') ? 'text-coffee-caramel dark:text-coffee-cream bg-coffee-cream/50 dark:bg-coffee-mocha/50' : ''
-                }`}
+                className={`text-coffee-medium-roast dark:text-coffee-latte hover:text-coffee-caramel dark:hover:text-coffee-cream px-3 py-2 rounded-md text-sm font-medium transition-all duration-300 hover:bg-coffee-cream/50 dark:hover:bg-coffee-mocha/50 ${location.pathname.startsWith('/dashboard') ? 'text-coffee-caramel dark:text-coffee-cream bg-coffee-cream/50 dark:bg-coffee-mocha/50' : ''
+                  }`}
               >
                 Dashboard
               </Link>
             )}
-            
-                      </div>
+
+          </div>
 
           {/* Right side items */}
           <div className="flex items-center space-x-4">
@@ -214,8 +234,8 @@ export const Navbar = () => {
                           <span>Logout</span>
                         </div>
                       </button>
-                      
-                                          </div>
+
+                    </div>
                   )}
                 </div>
               </div>
@@ -249,28 +269,54 @@ export const Navbar = () => {
                 <>
                   <Link
                     to="/"
-                    className="block px-3 py-2 rounded-md text-base font-medium text-coffee-medium-roast dark:text-coffee-latte hover:text-coffee-caramel dark:hover:text-coffee-cream hover:bg-coffee-cream/50 dark:hover:bg-black/50 transition-all duration-300"
+                    className="flex items-center space-x-2 px-3 py-2 rounded-md text-base font-medium text-coffee-medium-roast dark:text-coffee-latte hover:text-coffee-caramel dark:hover:text-coffee-cream hover:bg-coffee-cream/50 dark:hover:bg-black/50 transition-all duration-300"
                     onClick={() => setIsMobileMenuOpen(false)}
                   >
-                    Home
+                    <Home className="h-5 w-5" />
+                    <span>Home</span>
                   </Link>
                   <Link
                     to="/menu"
-                    className="block px-3 py-2 rounded-md text-base font-medium text-coffee-medium-roast dark:text-coffee-latte hover:text-coffee-caramel dark:hover:text-coffee-cream hover:bg-coffee-cream/50 dark:hover:bg-black/50 transition-all duration-300"
+                    className="flex items-center space-x-2 px-3 py-2 rounded-md text-base font-medium text-coffee-medium-roast dark:text-coffee-latte hover:text-coffee-caramel dark:hover:text-coffee-cream hover:bg-coffee-cream/50 dark:hover:bg-black/50 transition-all duration-300"
                     onClick={() => setIsMobileMenuOpen(false)}
                   >
-                    Menu
+                    <Utensils className="h-5 w-5" />
+                    <span>Menu</span>
                   </Link>
+
+
+                  {/* Book Table button - mobile */}
+                  {isAuthenticated && (user?.role === 'customer' || user?.role === 'ROLE_CUSTOMER') && (
+                    <>
+                      <Link
+                        to="/book-table"
+                        className="flex items-center space-x-2 px-3 py-2 rounded-md text-base font-medium text-coffee-medium-roast dark:text-coffee-latte hover:text-coffee-caramel dark:hover:text-coffee-cream hover:bg-coffee-cream/50 dark:hover:bg-black/50 transition-all duration-300 w-full text-left"
+                        onClick={() => setIsMobileMenuOpen(false)}
+                      >
+                        <Calendar className="h-5 w-5" />
+                        <span>Book Table</span>
+                      </Link>
+                      <Link
+                        to="/my-feedback"
+                        className="flex items-center space-x-2 px-3 py-2 rounded-md text-base font-medium text-coffee-medium-roast dark:text-coffee-latte hover:text-coffee-caramel dark:hover:text-coffee-cream hover:bg-coffee-cream/50 dark:hover:bg-black/50 transition-all duration-300 w-full text-left"
+                        onClick={() => setIsMobileMenuOpen(false)}
+                      >
+                        <MessageSquare className="h-5 w-5" />
+                        <span>Feedback</span>
+                      </Link>
+                    </>
+                  )}
                   <Link
                     to="/about"
-                    className="block px-3 py-2 rounded-md text-base font-medium text-coffee-medium-roast dark:text-coffee-latte hover:text-coffee-caramel dark:hover:text-coffee-cream hover:bg-coffee-cream/50 dark:hover:bg-black/50 transition-all duration-300"
+                    className="flex items-center space-x-2 px-3 py-2 rounded-md text-base font-medium text-coffee-medium-roast dark:text-coffee-latte hover:text-coffee-caramel dark:hover:text-coffee-cream hover:bg-coffee-cream/50 dark:hover:bg-black/50 transition-all duration-300"
                     onClick={() => setIsMobileMenuOpen(false)}
                   >
-                    About
+                    <Info className="h-5 w-5" />
+                    <span>About</span>
                   </Link>
                 </>
               )}
-              
+
               {/* Admin/Chef/Waiter Navigation - Only Dashboard */}
               {isAuthenticated && (user?.role === 'admin' || user?.role === 'ROLE_ADMIN' || user?.role === 'chef' || user?.role === 'ROLE_CHEF' || user?.role === 'waiter' || user?.role === 'ROLE_WAITER') && (
                 <Link
@@ -281,8 +327,8 @@ export const Navbar = () => {
                   Dashboard
                 </Link>
               )}
-              
-                            
+
+
               {isAuthenticated && (
                 <>
                   <button

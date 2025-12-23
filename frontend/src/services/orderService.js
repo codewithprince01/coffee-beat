@@ -4,18 +4,24 @@ export const orderService = {
   // Create order
   createOrder: async (orderData) => {
     console.log('Creating order via backend API...')
-    
+    console.log('Raw orderData received:', orderData)
+    console.log('Items in orderData:', orderData.items)
+
     // Transform order data to match backend CreateOrderRequest format
     const createOrderRequest = {
-      items: orderData.items.map(item => ({
-        productId: item.productId,
-        quantity: item.quantity
-      })),
+      items: orderData.items.map(item => {
+        const productId = item.productId || item.id
+        console.log('Mapping item:', item.name, 'productId:', productId, 'quantity:', item.quantity)
+        return {
+          productId: productId,
+          quantity: item.quantity || 1
+        }
+      }),
       notes: orderData.specialInstructions || orderData.notes || '',
       tableBookingId: orderData.tableBookingId || null
     }
-    
-    console.log('Sending order request:', createOrderRequest)
+
+    console.log('Final order request being sent:', JSON.stringify(createOrderRequest, null, 2))
     const response = await api.post('/orders', createOrderRequest)
     console.log('Order created successfully:', response.data)
     return response.data
@@ -30,6 +36,12 @@ export const orderService = {
   // Get order by ID
   getOrderById: async (id) => {
     const response = await api.get(`/orders/${id}`)
+    return response.data
+  },
+
+  // Get order details with table information
+  getOrderDetailsWithTableInfo: async (id) => {
+    const response = await api.get(`/orders/${id}/details`)
     return response.data
   },
 
@@ -64,12 +76,12 @@ export const orderService = {
         message: error.message,
         url: `/orders/${id}/status`
       })
-      
+
       // Log the full error response for debugging
       if (error.response?.data) {
         console.error('Backend error details:', JSON.stringify(error.response.data, null, 2))
       }
-      
+
       throw error
     }
   },

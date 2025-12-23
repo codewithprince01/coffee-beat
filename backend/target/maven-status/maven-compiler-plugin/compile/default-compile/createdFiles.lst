@@ -1,4 +1,5 @@
 com\coffeebeat\util\JwtUtil.class
+com\coffeebeat\model\OrderFeedback.class
 com\coffeebeat\controller\BookingController.class
 com\coffeebeat\MinimalTestController.class
 com\coffeebeat\service\BookingService.class
@@ -9,6 +10,7 @@ com\coffeebeat\repository\OrderRepository.class
 com\coffeebeat\model\Order$PaymentStatus.class
 com\coffeebeat\service\AuthService.class
 com\coffeebeat\repository\ProductRepository.class
+com\coffeebeat\dto\CreateOrderFeedbackRequest.class
 com\coffeebeat\repository\SettingsRepository.class
 com\coffeebeat\model\Order.class
 com\coffeebeat\dto\CreateOrderRequest.class
@@ -17,6 +19,7 @@ com\coffeebeat\controller\ProductController.class
 com\coffeebeat\service\NotificationService.class
 com\coffeebeat\model\Booking.class
 com\coffeebeat\repository\InviteTokenRepository.class
+com\coffeebeat\controller\OrderFeedbackController.class
 com\coffeebeat\dto\AuthRequest.class
 com\coffeebeat\controller\OrderController.class
 com\coffeebeat\model\Booking$BookingStatus.class
@@ -27,6 +30,7 @@ com\coffeebeat\repository\UserRepository.class
 com\coffeebeat\dto\StockUpdateRequest.class
 com\coffeebeat\dto\QuantityAdjustmentRequest.class
 com\coffeebeat\model\User.class
+com\coffeebeat\scheduler\SlotCleanupJob.class
 com\coffeebeat\model\Settings.class
 com\coffeebeat\service\AdminService.class
 com\coffeebeat\config\WebSocketConfig.class
@@ -44,12 +48,16 @@ com\coffeebeat\config\DataSeeder.class
 com\coffeebeat\dto\RegisterRequest.class
 com\coffeebeat\security\JwtAuthenticationFilter.class
 com\coffeebeat\controller\TestController.class
+com\coffeebeat\service\BookingService$1.class
 com\coffeebeat\model\Booking$1.class
 com\coffeebeat\config\WebConfig.class
+com\coffeebeat\service\OrderFeedbackService.class
 com\coffeebeat\service\OrderService$1.class
 com\coffeebeat\repository\BookingRepository.class
+com\coffeebeat\repository\OrderFeedbackRepository.class
 com\coffeebeat\exception\ResourceNotFoundException.class
 com\coffeebeat\config\SecurityConfig.class
+com\coffeebeat\controller\FileUploadController.class
 com\coffeebeat\dto\CreateProductRequest.class
 com\coffeebeat\model\Booking$TimeSlot.class
 com\coffeebeat\security\CustomUserDetailsService.class

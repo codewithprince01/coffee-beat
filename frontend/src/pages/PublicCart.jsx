@@ -30,7 +30,7 @@ const PublicCart = () => {
   // Helper function to get correct image URL for products
   const getImageUrl = (product) => {
     console.log('Getting image for product:', product.name, 'imageUrl:', product.imageUrl)
-    
+
     // If product has actual imageUrl, use it (uploaded product image)
     if (product.imageUrl) {
       // Handle base64 images
@@ -46,7 +46,7 @@ const PublicCart = () => {
         return product.imageUrl
       }
     }
-    
+
     // Fallback to placeholder if no actual image
     const name = product.name?.toLowerCase() || ''
     if (name.includes('chai') || name.includes('tea')) {
@@ -58,7 +58,7 @@ const PublicCart = () => {
     } else if (name.includes('pastry') || name.includes('cake') || name.includes('croissant')) {
       return 'https://picsum.photos/seed/pastry/200/200.jpg'
     }
-    
+
     return 'https://picsum.photos/seed/product/200/200.jpg'
   }
 
@@ -79,27 +79,9 @@ const PublicCart = () => {
     const savedCart = localStorage.getItem('cart')
     if (savedCart) {
       setCart(JSON.parse(savedCart))
-    } else {
-      // Add some test items for demonstration
-      const testCart = [
-        {
-          id: '1',
-          name: 'Masala Chai',
-          price: 1.00,
-          quantity: 2,
-          category: 'tea'
-        },
-        {
-          id: '2', 
-          name: 'Coffee',
-          price: 4.99,
-          quantity: 1,
-          category: 'coffee'
-        }
-      ]
-      setCart(testCart)
-      localStorage.setItem('cart', JSON.stringify(testCart))
     }
+    // No test data - user must add real products from Menu
+    setLoading(false)
   }
 
   const updateQuantity = (productId, newQuantity) => {
@@ -107,8 +89,8 @@ const PublicCart = () => {
       removeFromCart(productId)
       return
     }
-    
-    const newCart = cart.map(item => 
+
+    const newCart = cart.map(item =>
       item.id === productId ? { ...item, quantity: newQuantity } : item
     )
     setCart(newCart)
@@ -138,7 +120,7 @@ const PublicCart = () => {
       let updatedAddresses
       if (editingAddress) {
         // Update existing address
-        updatedAddresses = addresses.map(addr => 
+        updatedAddresses = addresses.map(addr =>
           addr.id === editingAddress.id ? newAddress : addr
         )
       } else {
@@ -148,9 +130,9 @@ const PublicCart = () => {
 
       setAddresses(updatedAddresses)
       localStorage.setItem('userAddresses', JSON.stringify(updatedAddresses))
-      
+
       toast.success(editingAddress ? 'Address updated successfully!' : 'Address added successfully!')
-      
+
       // Reset form
       setAddressForm({
         houseNumber: '',
@@ -206,13 +188,13 @@ const PublicCart = () => {
     }
 
     setLoading(true)
-    
+
     try {
       // Create minimal order data for backend (exact API format)
       const orderData = {
         userId: user?.id || user?.email || 'anonymous',
         items: cart.map(item => ({
-          productId: item.id,
+          productId: item.productId || item.id,
           name: item.name,
           quantity: item.quantity,
           price: item.price,
@@ -240,7 +222,7 @@ const PublicCart = () => {
       const response = await orderService.createOrder(orderData)
       console.log('Order saved to backend:', response)
       console.log('Order response data:', response.data)
-      
+
       // Check if order was successfully created
       if (response && (response.id || response.data?.id)) {
         console.log('Order successfully created with ID:', response.id || response.data?.id)
@@ -253,13 +235,13 @@ const PublicCart = () => {
       localStorage.removeItem('cart')
 
       toast.success('Order placed successfully!')
-      
+
       // Navigate to orders page in dashboard
       navigate('/dashboard/customer/orders')
     } catch (error) {
       console.error('Failed to place order:', error)
       console.error('Error response:', error.response?.data)
-      
+
       // Show more detailed error message
       if (error.response?.data?.errors) {
         console.error('Validation errors:', error.response.data.errors)
@@ -347,7 +329,7 @@ const PublicCart = () => {
       <div className="min-h-screen bg-gray-50">
         <div className="max-w-4xl mx-auto px-4 py-8">
           <h1 className="text-3xl font-bold text-gray-900 mb-8">Shopping Cart</h1>
-          
+
           {renderProgressBar()}
 
           {/* Step 1: Cart Items */}
@@ -499,7 +481,7 @@ const PublicCart = () => {
                     </div>
                   ))
                 )}
-                
+
                 {addresses.length > 0 && (
                   <button
                     onClick={() => setShowAddAddress(true)}
@@ -615,13 +597,13 @@ const PublicCart = () => {
                     <h2 className="text-lg font-semibold mb-4">
                       {editingAddress ? 'Edit Address' : 'Add New Address'}
                     </h2>
-                    
+
                     <form onSubmit={handleAddressSubmit} className="space-y-4">
                       <div>
                         <label className="block text-sm font-medium text-gray-700 mb-1">Address Type</label>
                         <select
                           value={addressForm.type}
-                          onChange={(e) => setAddressForm({...addressForm, type: e.target.value})}
+                          onChange={(e) => setAddressForm({ ...addressForm, type: e.target.value })}
                           className="w-full px-3 py-2 border border-gray-300 rounded-lg"
                         >
                           <option value="HOME">Home</option>
@@ -635,7 +617,7 @@ const PublicCart = () => {
                           type="text"
                           placeholder="House Number"
                           value={addressForm.houseNumber}
-                          onChange={(e) => setAddressForm({...addressForm, houseNumber: e.target.value})}
+                          onChange={(e) => setAddressForm({ ...addressForm, houseNumber: e.target.value })}
                           className="px-3 py-2 border border-gray-300 rounded-lg"
                           required
                         />
@@ -643,7 +625,7 @@ const PublicCart = () => {
                           type="text"
                           placeholder="Street"
                           value={addressForm.street}
-                          onChange={(e) => setAddressForm({...addressForm, street: e.target.value})}
+                          onChange={(e) => setAddressForm({ ...addressForm, street: e.target.value })}
                           className="px-3 py-2 border border-gray-300 rounded-lg"
                           required
                         />
@@ -654,7 +636,7 @@ const PublicCart = () => {
                           type="text"
                           placeholder="City"
                           value={addressForm.city}
-                          onChange={(e) => setAddressForm({...addressForm, city: e.target.value})}
+                          onChange={(e) => setAddressForm({ ...addressForm, city: e.target.value })}
                           className="px-3 py-2 border border-gray-300 rounded-lg"
                           required
                         />
@@ -662,7 +644,7 @@ const PublicCart = () => {
                           type="text"
                           placeholder="State"
                           value={addressForm.state}
-                          onChange={(e) => setAddressForm({...addressForm, state: e.target.value})}
+                          onChange={(e) => setAddressForm({ ...addressForm, state: e.target.value })}
                           className="px-3 py-2 border border-gray-300 rounded-lg"
                           required
                         />
@@ -673,7 +655,7 @@ const PublicCart = () => {
                           type="text"
                           placeholder="Postal Code"
                           value={addressForm.postalCode}
-                          onChange={(e) => setAddressForm({...addressForm, postalCode: e.target.value})}
+                          onChange={(e) => setAddressForm({ ...addressForm, postalCode: e.target.value })}
                           className="px-3 py-2 border border-gray-300 rounded-lg"
                           required
                         />
@@ -681,7 +663,7 @@ const PublicCart = () => {
                           type="tel"
                           placeholder="Phone Number"
                           value={addressForm.phone}
-                          onChange={(e) => setAddressForm({...addressForm, phone: e.target.value})}
+                          onChange={(e) => setAddressForm({ ...addressForm, phone: e.target.value })}
                           className="px-3 py-2 border border-gray-300 rounded-lg"
                           required
                         />

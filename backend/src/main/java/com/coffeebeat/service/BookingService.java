@@ -133,7 +133,8 @@ public class BookingService {
         // Check table availability using new date/slot validation
         if (!isTableAvailableForDateAndSlot(booking.getTableNumber(), booking.getBookingDate(), booking.getSlot())) {
             throw new IllegalArgumentException("Table " + booking.getTableNumber() +
-                    " is already booked for " + booking.getSlot().getSlot() + " on " + booking.getBookingDate().toLocalDate());
+                    " is already booked for " + booking.getSlot().getSlot() + " on "
+                    + booking.getBookingDate().toLocalDate());
         }
 
         // Set default status
@@ -274,10 +275,13 @@ public class BookingService {
             existingBooking.setSlot(Booking.TimeSlot.fromDateTime(existingBooking.getTimeSlot()));
         }
 
-        // Check table availability using new date/slot validation (exclude current booking)
-        if (!isTableAvailableForDateAndSlotExcluding(existingBooking.getTableNumber(), existingBooking.getBookingDate(), existingBooking.getSlot(), id)) {
+        // Check table availability using new date/slot validation (exclude current
+        // booking)
+        if (!isTableAvailableForDateAndSlotExcluding(existingBooking.getTableNumber(), existingBooking.getBookingDate(),
+                existingBooking.getSlot(), id)) {
             throw new IllegalArgumentException("Table " + existingBooking.getTableNumber() +
-                    " is already booked for " + existingBooking.getSlot().getSlot() + " on " + existingBooking.getBookingDate().toLocalDate());
+                    " is already booked for " + existingBooking.getSlot().getSlot() + " on "
+                    + existingBooking.getBookingDate().toLocalDate());
         }
 
         Booking updatedBooking = bookingRepository.save(existingBooking);
@@ -340,16 +344,21 @@ public class BookingService {
     /**
      * Check table availability for specific date and slot
      */
-    public boolean isTableAvailableForDateAndSlot(String tableNumber, LocalDateTime bookingDate, Booking.TimeSlot slot) {
-        Optional<Booking> existingBooking = bookingRepository.findActiveBookingForTableDateAndSlot(tableNumber, bookingDate, slot);
+    public boolean isTableAvailableForDateAndSlot(String tableNumber, LocalDateTime bookingDate,
+            Booking.TimeSlot slot) {
+        Optional<Booking> existingBooking = bookingRepository.findActiveBookingForTableDateAndSlot(tableNumber,
+                bookingDate, slot);
         return existingBooking.isEmpty();
     }
 
     /**
-     * Check table availability for specific date and slot (excluding current booking)
+     * Check table availability for specific date and slot (excluding current
+     * booking)
      */
-    public boolean isTableAvailableForDateAndSlotExcluding(String tableNumber, LocalDateTime bookingDate, Booking.TimeSlot slot, String excludeBookingId) {
-        Optional<Booking> existingBooking = bookingRepository.findActiveBookingForTableDateAndSlotExcluding(tableNumber, bookingDate, slot, excludeBookingId);
+    public boolean isTableAvailableForDateAndSlotExcluding(String tableNumber, LocalDateTime bookingDate,
+            Booking.TimeSlot slot, String excludeBookingId) {
+        Optional<Booking> existingBooking = bookingRepository.findActiveBookingForTableDateAndSlotExcluding(tableNumber,
+                bookingDate, slot, excludeBookingId);
         return existingBooking.isEmpty();
     }
 
@@ -467,9 +476,6 @@ public class BookingService {
         }
     }
 
-    /**
-     * Get available time slots for a specific table on a specific date
-     */
     public List<String> getAvailableTimeSlots(String tableNumber, String date) {
         try {
             // Parse the date
@@ -510,6 +516,69 @@ public class BookingService {
         } catch (Exception e) {
             logger.error("Error getting available time slots for table {} on date {}", tableNumber, date, e);
             throw new RuntimeException("Failed to get available time slots: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Auto-complete past bookings
+     */
+    /**
+     * Auto-complete past bookings
+     */
+    @Transactional
+    public void autoCompletePastBookings() {
+        LocalDateTime now = LocalDateTime.now();
+        logger.info("Running auto-complete for bookings before {}", now);
+
+        // Find all active bookings (BOOKED or CONFIRMED or RESERVED)
+        // We fetch all potential candidates (e.g. past or today)
+        // For efficiency, we could limit to "timeSlot before now" + 1 day buffer,
+        // but for now, we'll fetch all active bookings and filter in memory to ensure
+        // correctness.
+        // A better query would be strictly on date + slot logic.
+
+        List<Booking> activeBookings = bookingRepository.findByStatus(Booking.BookingStatus.BOOKED);
+        activeBookings.addAll(bookingRepository.findByStatus(Booking.BookingStatus.CONFIRMED));
+        activeBookings.addAll(bookingRepository.findByStatus(Booking.BookingStatus.RESERVED));
+
+        int completedCount = 0;
+
+        for (Booking booking : activeBookings) {
+            try {
+                // Calculate end time for the slot
+                LocalDateTime slotEndTime;
+                LocalDate bookingDate = booking.getBookingDate().toLocalDate();
+
+                switch (booking.getSlot()) {
+                    case MORNING: // 10:00 -> Ends 12:00
+                        slotEndTime = bookingDate.atTime(12, 0);
+                        break;
+                    case AFTERNOON: // 14:00 -> Ends 17:00
+                        slotEndTime = bookingDate.atTime(17, 0);
+                        break;
+                    case EVENING: // 19:00 -> Ends 23:59
+                        slotEndTime = bookingDate.atTime(23, 59, 59);
+                        break;
+                    default:
+                        // Fallback to timeSlot + 2 hours
+                        slotEndTime = booking.getTimeSlot().plusHours(2);
+                }
+
+                // If now is past the end time, complete the booking
+                if (now.isAfter(slotEndTime)) {
+                    booking.setStatus(Booking.BookingStatus.COMPLETED);
+                    booking.setUpdatedAt(now);
+                    bookingRepository.save(booking);
+                    completedCount++;
+                    logger.debug("Auto-completed booking: {} (Slot ended at {})", booking.getId(), slotEndTime);
+                }
+            } catch (Exception e) {
+                logger.error("Failed to auto-complete booking {}: {}", booking.getId(), e.getMessage());
+            }
+        }
+
+        if (completedCount > 0) {
+            logger.info("Completed {} expired bookings", completedCount);
         }
     }
 }

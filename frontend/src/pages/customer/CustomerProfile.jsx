@@ -199,6 +199,40 @@ const CustomerProfile = () => {
       } catch (backendError) {
         console.log('Backend failed, loading from localStorage:', backendError)
         
+        // Clear ALL hardcoded addresses from localStorage for this user
+        const userAddressKey = `userAddress_${data.email}`
+        const storedAddress = localStorage.getItem(userAddressKey)
+        
+        // Check and clear user-specific address
+        if (storedAddress && (storedAddress.includes('Dehradun') || storedAddress.includes('chuttmalpur'))) {
+          console.log('Clearing hardcoded address for user:', data.email)
+          localStorage.removeItem(userAddressKey)
+        }
+        
+        // Clear generic address key
+        const genericAddress = localStorage.getItem('userAddress')
+        if (genericAddress && (genericAddress.includes('Dehradun') || genericAddress.includes('chuttmalpur'))) {
+          console.log('Clearing generic hardcoded address')
+          localStorage.removeItem('userAddress')
+        }
+        
+        // Clear any userProfile that contains hardcoded address
+        const userProfile = localStorage.getItem('userProfile')
+        if (userProfile && (userProfile.includes('Dehradun') || userProfile.includes('chuttmalpur'))) {
+          console.log('Clearing userProfile with hardcoded address')
+          localStorage.removeItem('userProfile')
+        }
+        
+        // Clear ALL localStorage keys that might contain hardcoded addresses
+        for (let i = 0; i < localStorage.length; i++) {
+          const key = localStorage.key(i)
+          const value = localStorage.getItem(key)
+          if (value && (value.includes('Dehradun') || value.includes('chuttmalpur') || value.includes('247662') || value.includes('09389825898'))) {
+            console.log('Clearing localStorage key with hardcoded address:', key)
+            localStorage.removeItem(key)
+          }
+        }
+
         // Fallback to localStorage
         const savedProfile = localStorage.getItem('userProfile')
         if (savedProfile) {

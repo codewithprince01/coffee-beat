@@ -3,9 +3,11 @@ package com.coffeebeat.service;
 import com.coffeebeat.model.Order;
 import com.coffeebeat.model.Product;
 import com.coffeebeat.model.User;
+import com.coffeebeat.model.Booking;
 import com.coffeebeat.repository.OrderRepository;
 import com.coffeebeat.repository.ProductRepository;
 import com.coffeebeat.repository.UserRepository;
+import com.coffeebeat.repository.BookingRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -50,6 +52,60 @@ public class OrderService {
     @Autowired
     private NotificationService notificationService;
 
+    @Autowired
+    private BookingRepository bookingRepository;
+
+    /**
+     * Find active table booking for a user
+     * Looks for bookings within ±2 hours of current time with BOOKED status
+     */
+    private Booking findActiveTableBookingForUser(String userId) {
+        try {
+            LocalDateTime now = LocalDateTime.now();
+            LocalDateTime startTime = now.minusHours(2);
+            LocalDateTime endTime = now.plusHours(2);
+
+            logger.debug("🔍 Searching for active bookings for user {} between {} and {}",
+                    userId, startTime, endTime);
+
+            // Get all BOOKED bookings for the user
+            List<Booking> userBookings = bookingRepository.findByUserIdAndStatus(
+                    userId, Booking.BookingStatus.BOOKED);
+
+            if (userBookings.isEmpty()) {
+                logger.debug("No BOOKED bookings found for user {}", userId);
+                return null;
+            }
+
+            // Filter bookings within time window and sort by most recent
+            List<Booking> activeBookings = userBookings.stream()
+                    .filter(booking -> {
+                        LocalDateTime bookingTime = booking.getTimeSlot();
+                        boolean inWindow = bookingTime.isAfter(startTime) && bookingTime.isBefore(endTime);
+                        logger.debug("Booking {} at {} - In window: {}",
+                                booking.getId(), bookingTime, inWindow);
+                        return inWindow;
+                    })
+                    .sorted((b1, b2) -> b2.getTimeSlot().compareTo(b1.getTimeSlot())) // Most recent first
+                    .toList();
+
+            if (activeBookings.isEmpty()) {
+                logger.debug("No bookings found within time window for user {}", userId);
+                return null;
+            }
+
+            Booking activeBooking = activeBookings.get(0);
+            logger.info("✅ Found active booking: {} for table {} at {}",
+                    activeBooking.getId(), activeBooking.getTableNumber(), activeBooking.getTimeSlot());
+
+            return activeBooking;
+
+        } catch (Exception e) {
+            logger.error("Error finding active booking for user {}: {}", userId, e.getMessage());
+            return null;
+        }
+    }
+
     @Transactional
     public Order createOrder(Order order, String userId) {
         logger.info("Creating order for userId: {} with {} items", userId,
@@ -62,15 +118,24 @@ public class OrderService {
         // Decrease stock atomically
         if (order.getItems() != null) {
             for (Order.OrderItem item : order.getItems()) {
-                // Use atomic stock decrease
-                productService.decreaseStockAtomic(item.getProductId(), item.getQuantity());
+                try {
+                    // Use atomic stock decrease
+                    productService.decreaseStockAtomic(item.getProductId(), item.getQuantity());
+                    logger.info("Stock decreased successfully for product: {}, quantity: {}",
+                            item.getProductId(), item.getQuantity());
+                } catch (IllegalArgumentException e) {
+                    logger.error("Failed to decrease stock for product: {} - {}",
+                            item.getProductId(), e.getMessage());
+                    // Re-throw to trigger transaction rollback
+                    throw e;
+                }
             }
         }
 
         Order savedOrder = orderRepository.save(order);
 
-        // Populate customer name
-        populateCustomerName(savedOrder);
+        // Populate transient fields
+        populateTransientFields(savedOrder);
 
         // Notify realtime listeners
         try {
@@ -101,7 +166,28 @@ public class OrderService {
         Order order = new Order();
         order.setUserId(userId);
         order.setNotes(request.getNotes());
-        order.setTableBookingId(request.getTableBookingId());
+
+        // AUTO TABLE BOOKING DETECTION
+        String tableBookingId = request.getTableBookingId();
+
+        if (tableBookingId == null || tableBookingId.isEmpty()) {
+            // Try to auto-detect active booking for this user
+            logger.info("🔍 No tableBookingId provided, attempting auto-detection for user: {}", userId);
+
+            Booking activeBooking = findActiveTableBookingForUser(userId);
+
+            if (activeBooking != null) {
+                tableBookingId = activeBooking.getId();
+                logger.info("🔗 Auto-linked order with table booking: {} (Table: {})",
+                        tableBookingId, activeBooking.getTableNumber());
+            } else {
+                logger.info("ℹ️ No active booking found for user {}, creating order without table", userId);
+            }
+        } else {
+            logger.info("✅ Using provided tableBookingId: {}", tableBookingId);
+        }
+
+        order.setTableBookingId(tableBookingId);
 
         List<Order.OrderItem> items = new java.util.ArrayList<>();
         double totalPrice = 0.0;
@@ -138,7 +224,7 @@ public class OrderService {
     public Order getOrderById(String id) {
         Order order = orderRepository.findById(id).orElse(null);
         if (order != null) {
-            populateCustomerName(order);
+            populateTransientFields(order);
         }
         return order;
     }
@@ -169,7 +255,7 @@ public class OrderService {
             }
         }
 
-        populateCustomerName(order);
+        populateTransientFields(order);
 
         return order;
     }
@@ -217,7 +303,7 @@ public class OrderService {
      */
     public Page<Order> findAll(Pageable pageable) {
         Page<Order> page = orderRepository.findAll(pageable);
-        page.getContent().forEach(this::populateCustomerName);
+        page.getContent().forEach(this::populateTransientFields);
         return page;
     }
 
@@ -328,7 +414,7 @@ public class OrderService {
         Order updatedOrder = orderRepository.save(order);
 
         // Populate customer name before broadcasting
-        populateCustomerName(updatedOrder);
+        populateTransientFields(updatedOrder);
 
         // Notify realtime listeners
         try {
@@ -384,7 +470,7 @@ public class OrderService {
 
         User user = userOpt.get();
         List<Order> orders = orderRepository.findByAssignedChefId(user.getId());
-        orders.forEach(this::populateCustomerName);
+        orders.forEach(this::populateTransientFields);
         return orders;
     }
 
@@ -661,9 +747,10 @@ public class OrderService {
     }
 
     /**
-     * Populate customer name for an order
+     * Populate transient fields (customer name, chef name, waiter name)
      */
-    private void populateCustomerName(Order order) {
+    private void populateTransientFields(Order order) {
+        // Populate customer name
         if (order.getUserId() != null) {
             userRepository.findById(order.getUserId()).ifPresent(user -> {
                 String name = user.getName();
@@ -676,5 +763,153 @@ public class OrderService {
                 order.setCustomerName(name);
             });
         }
+
+        // Populate assigned chef name
+        if (order.getAssignedChefId() != null) {
+            userRepository.findById(order.getAssignedChefId()).ifPresent(user -> {
+                order.setAssignedChefName(user.getName() != null ? user.getName() : "Chef");
+            });
+        }
+
+        // Populate assigned waiter name
+        if (order.getAssignedWaiterId() != null) {
+            userRepository.findById(order.getAssignedWaiterId()).ifPresent(user -> {
+                order.setAssignedWaiterName(user.getName() != null ? user.getName() : "Waiter");
+            });
+        }
+
+        // Populate table booking details
+        if (order.getTableBookingId() != null && !order.getTableBookingId().isEmpty()) {
+            bookingRepository.findById(order.getTableBookingId()).ifPresent(booking -> {
+                order.setTableBooking(booking);
+            });
+        }
+    }
+
+    /**
+     * Get order details with table booking information
+     */
+    public Map<String, Object> getOrderDetailsWithTableInfo(String orderId) {
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new IllegalArgumentException("Order not found: " + orderId));
+
+        // Populate transient fields
+        populateTransientFields(order);
+
+        Map<String, Object> orderDetails = new HashMap<>();
+        orderDetails.put("order", order);
+
+        // Add table booking information if present
+        if (order.getTableBookingId() != null && !order.getTableBookingId().isEmpty()) {
+            Optional<Booking> bookingOpt = bookingRepository.findById(order.getTableBookingId());
+            if (bookingOpt.isPresent()) {
+                Booking booking = bookingOpt.get();
+                Map<String, Object> tableInfo = new HashMap<>();
+                tableInfo.put("tableNumber", booking.getTableNumber());
+                tableInfo.put("peopleCount", booking.getPeopleCount());
+                tableInfo.put("timeSlot", booking.getTimeSlot());
+                tableInfo.put("bookingDate", booking.getBookingDate());
+                tableInfo.put("status", booking.getStatus());
+                tableInfo.put("specialRequests", booking.getSpecialRequests());
+
+                orderDetails.put("tableBooking", tableInfo);
+            } else {
+                // Table booking not found
+                Map<String, Object> tableInfo = new HashMap<>();
+                tableInfo.put("error", "Table booking not found");
+                orderDetails.put("tableBooking", tableInfo);
+            }
+        } else {
+            // No table booking associated
+            orderDetails.put("tableBooking", null);
+        }
+
+        return orderDetails;
+    }
+
+    /**
+     * Link order with table booking
+     */
+    public Order linkOrderWithTableBooking(String orderId, String tableBookingId) {
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new IllegalArgumentException("Order not found: " + orderId));
+
+        // Verify table booking exists
+        Booking booking = bookingRepository.findById(tableBookingId)
+                .orElseThrow(() -> new IllegalArgumentException("Table booking not found: " + tableBookingId));
+
+        // Link the order with the table booking
+        order.setTableBookingId(tableBookingId);
+        order.preUpdate();
+
+        Order savedOrder = orderRepository.save(order);
+        logger.info("Order {} linked with table booking {}", orderId, tableBookingId);
+
+        return savedOrder;
+    }
+
+    /**
+     * Get order details as DTO with table booking information
+     * This method returns a clean DTO instead of Map for better type safety
+     */
+    public com.coffeebeat.dto.OrderDetailsDTO getOrderDetailsDTO(String orderId, String userEmail) {
+        // Find order with user validation
+        Order order = findById(orderId, userEmail);
+
+        // Convert to DTO
+        com.coffeebeat.dto.OrderDetailsDTO dto = com.coffeebeat.dto.OrderDetailsDTO.fromOrder(order);
+
+        // Add table booking information if present
+        if (order.getTableBookingId() != null && !order.getTableBookingId().isEmpty()) {
+            Optional<Booking> bookingOpt = bookingRepository.findById(order.getTableBookingId());
+            if (bookingOpt.isPresent()) {
+                Booking booking = bookingOpt.get();
+                com.coffeebeat.dto.OrderDetailsDTO.TableBookingInfo tableInfo = new com.coffeebeat.dto.OrderDetailsDTO.TableBookingInfo(
+                        booking.getId(),
+                        booking.getTableNumber(),
+                        booking.getTimeSlot(),
+                        booking.getPeopleCount(),
+                        booking.getSpecialRequests());
+                dto.setTableBooking(tableInfo);
+            }
+        }
+
+        return dto;
+    }
+
+    /**
+     * Get all orders for a user with table booking information
+     */
+    public List<com.coffeebeat.dto.OrderDetailsDTO> getUserOrdersWithTableInfo(String userEmail) {
+        Optional<User> userOpt = userRepository.findByEmail(userEmail);
+        if (userOpt.isEmpty()) {
+            throw new IllegalArgumentException("User not found: " + userEmail);
+        }
+
+        List<Order> orders = orderRepository.findByUserId(userOpt.get().getId());
+
+        return orders.stream()
+                .map(order -> {
+                    populateTransientFields(order);
+                    com.coffeebeat.dto.OrderDetailsDTO dto = com.coffeebeat.dto.OrderDetailsDTO.fromOrder(order);
+
+                    // Add table booking info if exists
+                    if (order.getTableBookingId() != null && !order.getTableBookingId().isEmpty()) {
+                        Optional<Booking> bookingOpt = bookingRepository.findById(order.getTableBookingId());
+                        if (bookingOpt.isPresent()) {
+                            Booking booking = bookingOpt.get();
+                            com.coffeebeat.dto.OrderDetailsDTO.TableBookingInfo tableInfo = new com.coffeebeat.dto.OrderDetailsDTO.TableBookingInfo(
+                                    booking.getId(),
+                                    booking.getTableNumber(),
+                                    booking.getTimeSlot(),
+                                    booking.getPeopleCount(),
+                                    booking.getSpecialRequests());
+                            dto.setTableBooking(tableInfo);
+                        }
+                    }
+
+                    return dto;
+                })
+                .collect(java.util.stream.Collectors.toList());
     }
 }

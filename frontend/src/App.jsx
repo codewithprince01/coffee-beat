@@ -37,6 +37,8 @@ import CustomerBookings from './pages/customer/CustomerBookings'
 import CustomerProfile from './pages/customer/CustomerProfile'
 import CustomerCart from './pages/customer/CustomerCart'
 import CustomerCartTest from './pages/customer/CustomerCartTest'
+import BookTable from './pages/customer/BookTable'
+import MyFeedback from './pages/customer/MyFeedback'
 
 // Public Layout wrapper
 const PublicLayout = ({ children }) => {
@@ -165,6 +167,8 @@ function AppContent() {
       <Route path="/menu" element={<PublicRoute><MenuPage /></PublicRoute>} />
       <Route path="/about" element={<PublicRoute><AboutPage /></PublicRoute>} />
       <Route path="/cart" element={<PublicCart />} />
+      <Route path="/book-table" element={<PublicRoute><BookTable /></PublicRoute>} />
+      <Route path="/my-feedback" element={<PublicRoute><MyFeedback /></PublicRoute>} />
 
       {/* Authentication Routes */}
       <Route
@@ -294,7 +298,7 @@ function App() {
     const currentTheme = localStorage.getItem('theme')
     const shouldBeDark = currentTheme === 'dark'
     const isCurrentlyDark = document.documentElement.classList.contains('dark')
-    
+
     // Only update if theme is different
     if (shouldBeDark !== isCurrentlyDark) {
       document.documentElement.classList.toggle('dark', shouldBeDark)

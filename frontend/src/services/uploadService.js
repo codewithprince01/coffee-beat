@@ -1,6 +1,6 @@
 import axios from 'axios'
 
-const API_BASE_URL = 'http://localhost:8080/api'
+const API_BASE_URL = 'http://localhost:8081/api'
 
 // Get auth token from localStorage
 const getAuthToken = () => {
@@ -12,7 +12,7 @@ export const uploadService = {
   uploadImage: async (file, productName) => {
     try {
       const token = getAuthToken()
-      
+
       const formData = new FormData()
       formData.append('file', file)
       if (productName) {
@@ -35,6 +35,6 @@ export const uploadService = {
 
   // Get image URL
   getImageUrl: (filename) => {
-    return `http://localhost:8080/api/upload/images/${filename}`
+    return `http://localhost:8081/api/upload/images/${filename}`
   }
 }

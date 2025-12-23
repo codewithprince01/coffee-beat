@@ -2,7 +2,7 @@
 export const loadProductsFromStorage = () => {
   try {
     const products = []
-    
+
     // Check localStorage for admin products
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i)
@@ -14,7 +14,7 @@ export const loadProductsFromStorage = () => {
         }
       }
     }
-    
+
     console.log('Loaded products from storage:', products.length)
     return products
   } catch (error) {
@@ -28,15 +28,15 @@ export const getAllProducts = async () => {
   try {
     // First try to get from localStorage (admin products)
     const storageProducts = loadProductsFromStorage()
-    
+
     if (storageProducts.length > 0) {
       console.log('Using localStorage products:', storageProducts.length)
       return storageProducts
     }
-    
+
     // If no localStorage products, try backend API
     try {
-      const response = await fetch('http://localhost:8080/api/products')
+      const response = await fetch('http://localhost:8081/api/products')
       if (response.ok) {
         const backendProducts = await response.json()
         console.log('Using backend products:', backendProducts.length)
@@ -45,7 +45,7 @@ export const getAllProducts = async () => {
     } catch (error) {
       console.log('Backend products failed, using sample data')
     }
-    
+
     // Last resort: sample products
     return getSampleProducts()
   } catch (error) {

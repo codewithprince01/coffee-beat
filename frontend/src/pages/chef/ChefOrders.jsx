@@ -20,61 +20,24 @@ const ChefOrders = () => {
     try {
       setLoading(true)
       console.log('Fetching chef orders...')
-      
+
       let ordersData = []
       try {
         const response = await orderService.getAllOrders({ size: 100 })
         ordersData = response.content || response || []
         console.log('Orders loaded:', ordersData.length)
       } catch (error) {
-        console.error('API failed, using sample data:', error)
-        toast.error('Failed to fetch orders. Using sample data.')
-        
-        // Sample data for testing
-        ordersData = [
-          {
-            id: 'chef-order-1',
-            customerName: 'John Doe',
-            status: 'PENDING',
-            tableBookingId: 'T1',
-            items: [
-              { productId: 'coffee-1', productName: 'Cappuccino', quantity: 2, price: 4.50 },
-              { productId: 'pastry-1', productName: 'Croissant', quantity: 1, price: 3.00 }
-            ],
-            totalPrice: 12.00,
-            createdAt: new Date().toISOString()
-          },
-          {
-            id: 'chef-order-2',
-            customerName: 'Jane Smith',
-            status: 'CONFIRMED',
-            tableBookingId: 'T2',
-            items: [
-              { productId: 'coffee-2', productName: 'Latte', quantity: 1, price: 5.00 }
-            ],
-            totalPrice: 5.00,
-            createdAt: new Date(Date.now() - 3600000).toISOString()
-          },
-          {
-            id: 'chef-order-3',
-            customerName: 'Bob Johnson',
-            status: 'PREPARING',
-            tableBookingId: 'T3',
-            items: [
-              { productId: 'coffee-3', productName: 'Espresso', quantity: 3, price: 3.00 }
-            ],
-            totalPrice: 9.00,
-            createdAt: new Date(Date.now() - 7200000).toISOString()
-          }
-        ]
+        console.error('API failed:', error)
+        toast.error('Failed to fetch orders')
+        ordersData = []
       }
 
       // Sort by creation date desc
       ordersData.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
-      
+
       setOrders(ordersData)
       console.log('Chef orders loaded:', ordersData.length)
-      
+
     } catch (error) {
       console.error('Failed to fetch chef orders:', error)
       toast.error('Failed to load orders')
@@ -230,6 +193,12 @@ const ChefOrders = () => {
                 <div>
                   <h3 className="text-lg font-semibold text-gray-900">{order.customerName || 'Customer'}</h3>
                   <p className="text-sm text-gray-500">{getTimeAgo(order.createdAt)}</p>
+                  {order.tableBooking?.tableNumber && (
+                    <p className="text-sm font-semibold text-blue-600 mt-1">Table: {order.tableBooking.tableNumber}</p>
+                  )}
+                  {order.assignedWaiterName && (
+                    <p className="text-xs text-blue-600 mt-1">Waiter: {order.assignedWaiterName}</p>
+                  )}
                 </div>
                 <div className="flex flex-col items-end space-y-1">
                   <span className={`px-2 py-1 text-xs font-semibold rounded-full ${getStatusColor(order.status)}`}>
@@ -350,7 +319,7 @@ const ChefOrders = () => {
                     </div>
                     <div className="flex justify-between">
                       <span className="text-gray-600">Table</span>
-                      <span className="font-medium">{selectedOrder.tableBookingId || 'N/A'}</span>
+                      <span className="font-medium">{selectedOrder.tableBooking?.tableNumber || selectedOrder.tableBookingId || 'N/A'}</span>
                     </div>
                   </div>
                 </div>

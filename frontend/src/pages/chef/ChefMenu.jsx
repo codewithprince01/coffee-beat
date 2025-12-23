@@ -1,10 +1,12 @@
 import { useState, useEffect } from 'react'
 import { productService } from '../../services/productService'
+import { authService } from '../../services/authService'
 import { LoadingSpinner } from '../../components/ui/LoadingSpinner'
+import { getStoredImage, getUploadedImage } from '../../utils/imageUpload'
 
 const ChefMenu = () => {
   console.log('ChefMenu component mounted!')
-  
+
   const [products, setProducts] = useState([])
   const [categories, setCategories] = useState([])
   const [loading, setLoading] = useState(true)
@@ -13,6 +15,51 @@ const ChefMenu = () => {
   const [selectedProduct, setSelectedProduct] = useState(null)
   const [showProductDetails, setShowProductDetails] = useState(false)
   const [localStorageApplied, setLocalStorageApplied] = useState(false)
+
+  // Helper function to get the correct image URL
+  const getProductImageUrl = (product) => {
+    if (product && product.imageUrl) {
+      // Check if it's a stored uploaded image
+      if (product.imageUrl.startsWith('/images/products/')) {
+        const filename = product.imageUrl.split('/').pop()
+        // Try to get from memory storage first
+        const uploadedImage = getUploadedImage(filename)
+        if (uploadedImage) return uploadedImage
+
+        // Fallback to localStorage check
+        const storedImage = getStoredImage(filename)
+        if (storedImage) return storedImage
+      }
+
+      // For menu images (like /images/menu/), return directly
+      if (product.imageUrl.startsWith('/images/menu/')) return product.imageUrl
+
+      // For backend uploaded images (like /uploads/products/), return with full URL
+      if (product.imageUrl.startsWith('/uploads/')) {
+        return `${import.meta.env.VITE_API_URL || 'http://localhost:8081'}${product.imageUrl}`
+      }
+
+      // For base64 images, check if it's valid
+      if (product.imageUrl.startsWith('data:')) {
+        // If it's the shortened "data:image/..." from backend, use default image
+        if (product.imageUrl === 'data:image/...' || product.imageUrl.startsWith('data:image/...') || product.imageUrl.length < 50) {
+          const category = product.category?.toLowerCase() || 'coffee'
+          const placeholderImages = {
+            'coffee': 'https://images.unsplash.com/photo-1561048021-3e5c8d5b7d7b?ixlib=rb-1.2.1&auto=format&fit=crop&w=400&q=80',
+            'tea': 'https://images.unsplash.com/photo-1564890369478-c89ca6d9cda9?ixlib=rb-1.2.1&auto=format&fit=crop&w=400&q=80',
+            'food': 'https://images.unsplash.com/photo-1565299624946-b28f40a0fe38?ixlib=rb-1.2.1&auto=format&fit=crop&w=400&q=80',
+            'pastry': 'https://images.unsplash.com/photo-1558969875-861e8f5f6e91?ixlib=rb-1.2.1&auto=format&fit=crop&w=400&q=80',
+            'pastries': 'https://images.unsplash.com/photo-1558969875-861e8f5f6e91?ixlib=rb-1.2.1&auto=format&fit=crop&w=400&q=80'
+          }
+          return placeholderImages[category] || placeholderImages['coffee']
+        }
+        return product.imageUrl
+      }
+
+      return product.imageUrl
+    }
+    return '/images/menu/espresso.svg'
+  }
 
   useEffect(() => {
     fetchProducts()
@@ -36,31 +83,31 @@ const ChefMenu = () => {
     try {
       const availabilityChanges = JSON.parse(localStorage.getItem('productAvailabilityChanges') || '{}')
       const stockChanges = JSON.parse(localStorage.getItem('productStockChanges') || '{}')
-      
+
       console.log('Applying localStorage changes:', { availabilityChanges, stockChanges })
-      
+
       const updatedProducts = products.map(product => {
         let updatedProduct = { ...product }
-        
+
         if (availabilityChanges[product.id] !== undefined) {
           updatedProduct.available = availabilityChanges[product.id]
           console.log(`Applied availability change for product ${product.id}:`, availabilityChanges[product.id])
         }
-        
+
         if (stockChanges[product.id] !== undefined) {
           updatedProduct.stock = stockChanges[product.id]
           console.log(`Applied stock change for product ${product.id}:`, stockChanges[product.id])
         }
-        
+
         return updatedProduct
       })
-      
+
       // Only update if there are actual changes
-      const hasChanges = updatedProducts.some((product, index) => 
-        product.available !== products[index].available || 
+      const hasChanges = updatedProducts.some((product, index) =>
+        product.available !== products[index].available ||
         product.stock !== products[index].stock
       )
-      
+
       if (hasChanges) {
         setProducts(updatedProducts)
         console.log('Applied all localStorage changes to products')
@@ -95,22 +142,22 @@ const ChefMenu = () => {
   const fetchProducts = async () => {
     try {
       setLoading(true)
-      
+
       // Use direct API call with admin token like other pages
       let productsData = []
-      
+
       try {
-        const token = "eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoiUk9MRV9BRE1JTiIsInN1YiI6ImFkbWluQGNvZmZlZS50ZXN0IiwiaWF0IjoxNzY0OTI0Njg4LCJleHAiOjE3NjUwMTEwODh9.ryI6K6caA5I-Fp4mtSYgZQ2OGtDN_IQG5nsT2yQ-2SY"
+        const token = authService.getAdminToken()
         const response = await fetch('http://localhost:8081/api/products', {
           headers: {
             'Authorization': `Bearer ${token}`,
             'Content-Type': 'application/json'
           }
         })
-        
+
         if (response.ok) {
           const data = await response.json()
-          
+
           // Try different ways to extract products
           if (Array.isArray(data)) {
             productsData = data
@@ -133,7 +180,7 @@ const ChefMenu = () => {
         const data = await productService.getAllProducts()
         productsData = data.content || data || []
       }
-      
+
       setProducts(productsData)
     } catch (error) {
       console.error('Failed to fetch products:', error)
@@ -146,7 +193,7 @@ const ChefMenu = () => {
   const fetchCategories = async () => {
     try {
       console.log('Fetching categories...')
-      
+
       // Extract categories from products or use API
       if (products.length > 0) {
         const uniqueCategories = [...new Set(products.map(p => p.category).filter(Boolean))]
@@ -166,27 +213,27 @@ const ChefMenu = () => {
   const handleUpdateProductAvailability = async (productId, available) => {
     try {
       console.log('Updating product availability:', productId, available)
-      
+
       // Update local state immediately for better UX
-      const updatedProducts = products.map(p => 
+      const updatedProducts = products.map(p =>
         p.id === productId ? { ...p, available } : p
       )
       setProducts(updatedProducts)
-      
+
       if (selectedProduct && selectedProduct.id === productId) {
-        setSelectedProduct({...selectedProduct, available})
+        setSelectedProduct({ ...selectedProduct, available })
       }
-      
+
       // Save to localStorage for persistence
       saveAvailabilityToLocalStorage(productId, available)
-      
+
       console.log('Local availability updated to:', available)
-      
+
       // Try to update backend (but don't fail if it doesn't work)
       try {
-        const token = "eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoiUk9MRV9BRE1JTiIsInN1YiI6ImFkbWluQGNvZmZlZS50ZXN0IiwiaWF0IjoxNzY0OTI0Njg4LCJleHAiOjE3NjUwMTEwODh9.ryI6K6caA5I-Fp4mtSYgZQ2OGtDN_IQG5nsT2yQ-2SY"
-        
-        const response = await fetch(`http://localhost:8080/api/products/${productId}`, {
+        const token = authService.getAdminToken()
+
+        const response = await fetch(`http://localhost:8081/api/products/${productId}`, {
           method: 'PUT',
           headers: {
             'Authorization': `Bearer ${token}`,
@@ -194,7 +241,7 @@ const ChefMenu = () => {
           },
           body: JSON.stringify({ available })
         })
-        
+
         if (response.ok) {
           console.log('Backend availability updated successfully')
         } else {
@@ -203,7 +250,7 @@ const ChefMenu = () => {
       } catch (backendError) {
         console.log('Backend update failed, but localStorage saved:', backendError.message)
       }
-      
+
     } catch (error) {
       console.error('Failed to update product availability:', error)
     }
@@ -212,33 +259,33 @@ const ChefMenu = () => {
   const handleUpdateStockLevel = async (productId, newStock) => {
     try {
       console.log('Updating stock level:', productId, newStock)
-      
+
       // Validate stock value
       if (newStock < 0) {
         console.log('Stock cannot be negative, setting to 0')
         newStock = 0
       }
-      
+
       // Update local state immediately for better UX
-      const updatedProducts = products.map(p => 
+      const updatedProducts = products.map(p =>
         p.id === productId ? { ...p, stock: newStock } : p
       )
       setProducts(updatedProducts)
-      
+
       if (selectedProduct && selectedProduct.id === productId) {
-        setSelectedProduct({...selectedProduct, stock: newStock})
+        setSelectedProduct({ ...selectedProduct, stock: newStock })
       }
-      
+
       // Save to localStorage for persistence
       saveStockToLocalStorage(productId, newStock)
-      
+
       console.log('Local state updated to:', newStock)
-      
+
       // Try to update backend (but don't fail if it doesn't work)
       try {
-        const token = "eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoiUk9MRV9BRE1JTiIsInN1YiI6ImFkbWluQGNvZmZlZS50ZXN0IiwiaWF0IjoxNzY0OTI0Njg4LCJleHAiOjE3NjUwMTEwODh9.ryI6K6caA5I-Fp4mtSYgZQ2OGtDN_IQG5nsT2yQ-2SY"
-        
-        const response = await fetch(`http://localhost:8080/api/products/${productId}`, {
+        const token = authService.getAdminToken()
+
+        const response = await fetch(`http://localhost:8081/api/products/${productId}`, {
           method: 'PUT',
           headers: {
             'Authorization': `Bearer ${token}`,
@@ -246,7 +293,7 @@ const ChefMenu = () => {
           },
           body: JSON.stringify({ stock: newStock })
         })
-        
+
         if (response.ok) {
           console.log('Backend stock updated successfully')
         } else {
@@ -255,7 +302,7 @@ const ChefMenu = () => {
       } catch (backendError) {
         console.log('Backend update failed, but localStorage saved:', backendError.message)
       }
-      
+
     } catch (error) {
       console.error('Failed to update stock level:', error)
     }
@@ -264,7 +311,7 @@ const ChefMenu = () => {
   const filteredProducts = Array.isArray(products) ? products.filter(product => {
     const matchesCategory = selectedCategory === 'all' || product.category === selectedCategory
     const matchesSearch = product.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         product.description?.toLowerCase().includes(searchTerm.toLowerCase())
+      product.description?.toLowerCase().includes(searchTerm.toLowerCase())
     return matchesCategory && matchesSearch
   }) : []
 
@@ -323,7 +370,7 @@ const ChefMenu = () => {
             </select>
           </div>
           <div>
-            <button 
+            <button
               onClick={resetFilters}
               className="w-full px-3 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors"
             >
@@ -422,7 +469,7 @@ const ChefMenu = () => {
                         <div className="h-10 w-10 flex-shrink-0">
                           {product.image || product.imageUrl ? (
                             <img
-                              src={product.image || product.imageUrl}
+                              src={getProductImageUrl(product)}
                               alt={product.name}
                               className="h-10 w-10 rounded-full object-cover"
                               onError={(e) => {
@@ -431,7 +478,7 @@ const ChefMenu = () => {
                               }}
                             />
                           ) : null}
-                          <div className="h-10 w-10 rounded-full bg-gray-200 flex items-center justify-center" style={{display: (product.image || product.imageUrl) ? 'none' : 'flex'}}>
+                          <div className="h-10 w-10 rounded-full bg-gray-200 flex items-center justify-center" style={{ display: getProductImageUrl(product) ? 'none' : 'flex' }}>
                             <svg className="h-6 w-6 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
                             </svg>
@@ -507,8 +554,8 @@ const ChefMenu = () => {
                       </svg>
                       <p className="text-lg font-medium">No products found</p>
                       <p className="text-sm mt-1">
-                        {selectedCategory !== 'all' || searchTerm ? 
-                          'Try adjusting your filters or search terms' : 
+                        {selectedCategory !== 'all' || searchTerm ?
+                          'Try adjusting your filters or search terms' :
                           'No products available in the system'
                         }
                       </p>
@@ -547,7 +594,7 @@ const ChefMenu = () => {
             <div className="mb-6">
               {selectedProduct.imageUrl ? (
                 <img
-                  src={selectedProduct.imageUrl}
+                  src={getProductImageUrl(selectedProduct)}
                   alt={selectedProduct.name}
                   className="w-full h-48 object-cover rounded-lg"
                 />

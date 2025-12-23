@@ -33,34 +33,43 @@ public class OrderController {
      * Create a new order
      */
     @PostMapping
-public ResponseEntity<?> createOrder(
-        @jakarta.validation.Valid @RequestBody com.coffeebeat.dto.CreateOrderRequest orderRequest,
-        @AuthenticationPrincipal UserDetails userDetails) {
-    try {
-        logger.info("Received order creation request for user: {}",
-                userDetails != null ? userDetails.getUsername() : "anonymous");
+    public ResponseEntity<?> createOrder(
+            @jakarta.validation.Valid @RequestBody com.coffeebeat.dto.CreateOrderRequest orderRequest,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        try {
+            logger.info("Received order creation request for user: {}",
+                    userDetails != null ? userDetails.getUsername() : "anonymous");
 
-        String userId = "anonymous";
-        if (userDetails != null) {
-            userId = userDetails.getUsername();
-        }
+            String userId = "anonymous";
+            if (userDetails != null) {
+                userId = userDetails.getUsername();
+            }
 
-        Order createdOrder = orderService.createOrderFromDto(orderRequest, userId);
-        logger.info("Order created successfully with ID: {}", createdOrder.getId());
-        return ResponseEntity.status(201).body(createdOrder);
-    } catch (IllegalArgumentException e) {
-        logger.error("Order validation failed: {}", e.getMessage());
-        // Return 409 Conflict for stock issues and validation errors
-        if (e.getMessage().contains("Insufficient stock") || e.getMessage().contains("Out of stock") || 
-            e.getMessage().contains("Product not found") || e.getMessage().contains("inactive")) {
-            return ResponseEntity.status(409).body(Map.of("error", e.getMessage()));
+            Order createdOrder = orderService.createOrderFromDto(orderRequest, userId);
+            logger.info("Order created successfully with ID: {}", createdOrder.getId());
+            return ResponseEntity.status(201).body(createdOrder);
+        } catch (IllegalArgumentException e) {
+            logger.error("Order validation failed: {}", e.getMessage());
+            // Return 409 Conflict for stock issues and validation errors
+            if (e.getMessage().contains("Insufficient stock") || e.getMessage().contains("Out of stock") ||
+                    e.getMessage().contains("Product not found") || e.getMessage().contains("inactive")) {
+                return ResponseEntity.status(409).body(Map.of("error", e.getMessage()));
+            }
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        } catch (RuntimeException e) {
+            logger.error("Order processing failed: {}", e.getMessage(), e);
+            // Handle stock and product related runtime errors
+            String msg = e.getMessage();
+            if (msg != null && (msg.contains("stock") || msg.contains("product") || msg.contains("Product"))) {
+                return ResponseEntity.status(409).body(Map.of("error", msg));
+            }
+            return ResponseEntity.badRequest().body(Map.of("error", msg != null ? msg : "Order processing failed"));
+        } catch (Exception e) {
+            logger.error("Create order failed: {}", e.getMessage(), e);
+            return ResponseEntity.internalServerError()
+                    .body(Map.of("error", "Failed to create order: " + e.getMessage()));
         }
-        return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
-    } catch (Exception e) {
-        logger.error("Create order failed: {}", e.getMessage(), e);
-        return ResponseEntity.internalServerError().body(Map.of("error", "Failed to create order"));
     }
-}
 
     /**
      * Get order by ID
@@ -101,28 +110,20 @@ public ResponseEntity<?> createOrder(
 
     /**
      * Get my orders (for authenticated customer)
+     * Returns orders with table booking information
      */
     @GetMapping("/my-orders")
-    public ResponseEntity<List<Order>> getMyOrders(@AuthenticationPrincipal UserDetails userDetails) {
+    public ResponseEntity<?> getMyOrders(@AuthenticationPrincipal UserDetails userDetails) {
         try {
             String userEmail = userDetails != null ? userDetails.getUsername() : null;
 
             if (userEmail == null) {
-                // For unauthenticated users, return sample data
-                List<Order> ordersDefaultUser = orderService.findByUserId("default-user");
-                List<Order> ordersAnonymous = orderService.findByUserId("anonymous");
-
-                List<Order> allOrders = new java.util.ArrayList<>();
-                allOrders.addAll(ordersDefaultUser);
-                allOrders.addAll(ordersAnonymous);
-
-                return ResponseEntity.ok(allOrders);
+                return ResponseEntity.status(401).body(Map.of("error", "Authentication required"));
             }
 
-            // Get orders for authenticated user
-            Pageable pageable = PageRequest.of(0, 100, Sort.by("createdAt").descending());
-            Page<Order> ordersPage = orderService.findByUser(userEmail, pageable);
-            return ResponseEntity.ok(ordersPage.getContent());
+            // Get orders with table booking information
+            List<com.coffeebeat.dto.OrderDetailsDTO> orders = orderService.getUserOrdersWithTableInfo(userEmail);
+            return ResponseEntity.ok(orders);
         } catch (Exception e) {
             logger.error("Get my orders failed: {}", e.getMessage(), e);
             return ResponseEntity.badRequest().build();
@@ -312,6 +313,53 @@ public ResponseEntity<?> createOrder(
         } catch (Exception e) {
             logger.error("Assign order to waiter failed: {}", e.getMessage(), e);
             return ResponseEntity.badRequest().build();
+        }
+    }
+
+    /**
+     * Get order by ID with table information
+     * Returns OrderDetailsDTO with table booking information if available
+     */
+    @GetMapping("/{id}/details")
+    public ResponseEntity<?> getOrderDetailsWithTableInfo(
+            @PathVariable String id,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        try {
+            String userEmail = userDetails != null ? userDetails.getUsername() : "admin@coffee.test";
+            com.coffeebeat.dto.OrderDetailsDTO orderDetails = orderService.getOrderDetailsDTO(id, userEmail);
+            return ResponseEntity.ok(orderDetails);
+        } catch (IllegalArgumentException e) {
+            logger.error("Get order details failed: {}", e.getMessage());
+            return ResponseEntity.status(404).body(Map.of("error", e.getMessage()));
+        } catch (Exception e) {
+            logger.error("Get order details failed: {}", e.getMessage(), e);
+            return ResponseEntity.internalServerError().body(Map.of("error", "Failed to fetch order details"));
+        }
+    }
+
+    /**
+     * Link order with table booking
+     */
+    @PutMapping("/{id}/link-table")
+    public ResponseEntity<?> linkOrderWithTableBooking(
+            @PathVariable String id,
+            @RequestBody Map<String, String> body,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        try {
+            String tableBookingId = body.get("tableBookingId");
+            if (tableBookingId == null || tableBookingId.isEmpty()) {
+                return ResponseEntity.badRequest().body(Map.of("error", "Table booking ID is required"));
+            }
+
+            Order linkedOrder = orderService.linkOrderWithTableBooking(id, tableBookingId);
+            return ResponseEntity.ok(linkedOrder);
+        } catch (IllegalArgumentException e) {
+            logger.error("Link order with table booking failed: {}", e.getMessage());
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        } catch (Exception e) {
+            logger.error("Link order with table booking failed: {}", e.getMessage(), e);
+            return ResponseEntity.internalServerError()
+                    .body(Map.of("error", "Failed to link order with table booking"));
         }
     }
 
