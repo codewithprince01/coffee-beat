@@ -12,6 +12,7 @@ public class CreateOrderRequest {
 
     private String tableBookingId;
     private String notes;
+    private String paymentMethod; // "upi", "card", "cod"
 
     // We do NOT accept totalPrice from client, it must be calculated server-side
 
@@ -60,5 +61,13 @@ public class CreateOrderRequest {
 
     public void setNotes(String notes) {
         this.notes = notes;
+    }
+
+    public String getPaymentMethod() {
+        return paymentMethod;
+    }
+
+    public void setPaymentMethod(String paymentMethod) {
+        this.paymentMethod = paymentMethod;
     }
 }

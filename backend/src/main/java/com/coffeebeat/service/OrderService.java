@@ -217,6 +217,19 @@ public class OrderService {
         order.setTotalPrice(totalPrice);
         order.setStatus(Order.OrderStatus.PENDING);
         order.setPaymentStatus(Order.PaymentStatus.PENDING);
+        
+        // Set payment mode from request
+        String paymentMode = request.getPaymentMethod();
+        if (paymentMode == null || paymentMode.isEmpty()) {
+            paymentMode = "cod"; // Default to COD if not specified
+        }
+        // Normalize payment method values
+        switch (paymentMode.toLowerCase()) {
+            case "cod" -> order.setPaymentMode("cod");
+            case "upi" -> order.setPaymentMode("upi");
+            case "card" -> order.setPaymentMode("card");
+            default -> order.setPaymentMode("cod"); // Default fallback
+        }
 
         return createOrder(order, userId);
     }

@@ -12,6 +12,7 @@ import org.springframework.stereotype.Component;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * Data seeder for initial database population
@@ -39,6 +40,9 @@ public class DataSeeder implements CommandLineRunner {
     @Override
     public void run(String... args) throws Exception {
         logger.info("Starting data seeding...");
+        
+        // Update existing users with lastActiveAt field
+        updateExistingUsersWithLastActive();
         
         // Check if admin user exists
         if (!userRepository.existsByEmail("admin@coffee.test")) {
@@ -69,6 +73,29 @@ public class DataSeeder implements CommandLineRunner {
         createSampleInviteTokens();
         
         logger.info("Data seeding completed successfully!");
+    }
+    
+    /**
+     * Update existing users with lastActiveAt field
+     */
+    private void updateExistingUsersWithLastActive() {
+        logger.info("Updating existing users with lastActiveAt field...");
+        
+        List<User> users = userRepository.findAll();
+        List<User> usersToUpdate = users.stream()
+            .filter(user -> user.getLastActiveAt() == null)
+            .collect(Collectors.toList());
+        
+        if (!usersToUpdate.isEmpty()) {
+            usersToUpdate.forEach(user -> {
+                user.setLastActiveAt(user.getCreatedAt() != null ? user.getCreatedAt() : LocalDateTime.now());
+            });
+            
+            userRepository.saveAll(usersToUpdate);
+            logger.info("Updated {} users with lastActiveAt field", usersToUpdate.size());
+        } else {
+            logger.info("All users already have lastActiveAt field set");
+        }
     }
     
     /**

@@ -31,11 +31,6 @@ const AdminUsers = () => {
         const data = await adminService.getAllUsers()
         usersData = data || []
         console.log('Users fetched:', usersData.length)
-        // Debug: Check first user structure
-        if (usersData.length > 0) {
-          console.log('Sample user data structure:', Object.keys(usersData[0]))
-          console.log('First user data:', usersData[0])
-        }
       } catch (apiError) {
         console.error('API failed, using sample data:', apiError)
         toast.error('Failed to fetch users. Using sample data.')
@@ -351,11 +346,7 @@ const AdminUsers = () => {
                     {new Date(user.createdAt).toLocaleDateString()}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                    {(() => {
-                      const lastActiveFields = ['lastActiveAt', 'lastActive', 'lastLoginAt', 'lastLogin', 'updatedAt', 'lastSeen'];
-                      const lastActiveDate = lastActiveFields.find(field => user[field]);
-                      return lastActiveDate ? new Date(user[lastActiveDate]).toLocaleDateString() : 'Never';
-                    })()}
+                    {user.lastActiveAt ? new Date(user.lastActiveAt).toLocaleDateString() : 'Never'}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                     <div className="flex space-x-2">

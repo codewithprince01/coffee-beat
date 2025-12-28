@@ -56,6 +56,8 @@ public class User implements UserDetails {
     private LocalDateTime createdAt;
 
     private LocalDateTime updatedAt;
+    
+    private LocalDateTime lastActiveAt;
 
     // Address fields
     private String phone;
@@ -65,6 +67,7 @@ public class User implements UserDetails {
     public User() {
         this.createdAt = LocalDateTime.now();
         this.updatedAt = LocalDateTime.now();
+        this.lastActiveAt = LocalDateTime.now();
     }
 
     // Constructor with essential fields
@@ -199,6 +202,14 @@ public class User implements UserDetails {
 
     public void setUpdatedAt(LocalDateTime updatedAt) {
         this.updatedAt = updatedAt;
+    }
+    
+    public LocalDateTime getLastActiveAt() {
+        return lastActiveAt;
+    }
+    
+    public void setLastActiveAt(LocalDateTime lastActiveAt) {
+        this.lastActiveAt = lastActiveAt;
     }
 
     // Address field getters and setters

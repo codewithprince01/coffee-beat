@@ -8,6 +8,7 @@ C:\Users\Prince Saini\OneDrive\Desktop\coffeeBeat\backend\src\main\java\com\coff
 C:\Users\Prince Saini\OneDrive\Desktop\coffeeBeat\backend\src\main\java\com\coffeebeat\dto\UpdateBookingRequest.java
 C:\Users\Prince Saini\OneDrive\Desktop\coffeeBeat\backend\src\main\java\com\coffeebeat\controller\TestController.java
 C:\Users\Prince Saini\OneDrive\Desktop\coffeeBeat\backend\src\main\java\com\coffeebeat\dto\UpdateOrderStatusRequest.java
+C:\Users\Prince Saini\OneDrive\Desktop\coffeeBeat\backend\src\main\java\com\coffeebeat\service\EmailService.java
 C:\Users\Prince Saini\OneDrive\Desktop\coffeeBeat\backend\src\main\java\com\coffeebeat\controller\OrderFeedbackController.java
 C:\Users\Prince Saini\OneDrive\Desktop\coffeeBeat\backend\src\main\java\com\coffeebeat\model\User.java
 C:\Users\Prince Saini\OneDrive\Desktop\coffeeBeat\backend\src\main\java\com\coffeebeat\security\CustomUserDetailsService.java
@@ -15,14 +16,12 @@ C:\Users\Prince Saini\OneDrive\Desktop\coffeeBeat\backend\src\main\java\com\coff
 C:\Users\Prince Saini\OneDrive\Desktop\coffeeBeat\backend\src\main\java\com\coffeebeat\dto\OrderDetailsDTO.java
 C:\Users\Prince Saini\OneDrive\Desktop\coffeeBeat\backend\src\main\java\com\coffeebeat\config\DataSeeder.java
 C:\Users\Prince Saini\OneDrive\Desktop\coffeeBeat\backend\src\main\java\com\coffeebeat\repository\UserRepository.java
-C:\Users\Prince Saini\OneDrive\Desktop\coffeeBeat\backend\src\main\java\com\coffeebeat\config\RazorpayConfig.java
 C:\Users\Prince Saini\OneDrive\Desktop\coffeeBeat\backend\src\main\java\com\coffeebeat\controller\ProductController.java
 C:\Users\Prince Saini\OneDrive\Desktop\coffeeBeat\backend\src\main\java\com\coffeebeat\model\Settings.java
 C:\Users\Prince Saini\OneDrive\Desktop\coffeeBeat\backend\src\main\java\com\coffeebeat\service\AuthService.java
 C:\Users\Prince Saini\OneDrive\Desktop\coffeeBeat\backend\src\main\java\com\coffeebeat\model\OrderFeedback.java
 C:\Users\Prince Saini\OneDrive\Desktop\coffeeBeat\backend\src\main\java\com\coffeebeat\config\SecurityConfig.java
 C:\Users\Prince Saini\OneDrive\Desktop\coffeeBeat\backend\src\main\java\com\coffeebeat\exception\ResourceNotFoundException.java
-C:\Users\Prince Saini\OneDrive\Desktop\coffeeBeat\backend\src\main\java\com\coffeebeat\service\PaymentService.java
 C:\Users\Prince Saini\OneDrive\Desktop\coffeeBeat\backend\src\main\java\com\coffeebeat\dto\AuthRequest.java
 C:\Users\Prince Saini\OneDrive\Desktop\coffeeBeat\backend\src\main\java\com\coffeebeat\repository\InviteTokenRepository.java
 C:\Users\Prince Saini\OneDrive\Desktop\coffeeBeat\backend\src\main\java\com\coffeebeat\service\BookingService.java
@@ -51,7 +50,6 @@ C:\Users\Prince Saini\OneDrive\Desktop\coffeeBeat\backend\src\main\java\com\coff
 C:\Users\Prince Saini\OneDrive\Desktop\coffeeBeat\backend\src\main\java\com\coffeebeat\dto\StockUpdateRequest.java
 C:\Users\Prince Saini\OneDrive\Desktop\coffeeBeat\backend\src\main\java\com\coffeebeat\model\Booking.java
 C:\Users\Prince Saini\OneDrive\Desktop\coffeeBeat\backend\src\main\java\com\coffeebeat\controller\AdminController.java
-C:\Users\Prince Saini\OneDrive\Desktop\coffeeBeat\backend\src\main\java\com\coffeebeat\controller\PaymentController.java
 C:\Users\Prince Saini\OneDrive\Desktop\coffeeBeat\backend\src\main\java\com\coffeebeat\controller\AuthController.java
 C:\Users\Prince Saini\OneDrive\Desktop\coffeeBeat\backend\src\main\java\com\coffeebeat\repository\OrderFeedbackRepository.java
 C:\Users\Prince Saini\OneDrive\Desktop\coffeeBeat\backend\src\main\java\com\coffeebeat\service\NotificationService.java

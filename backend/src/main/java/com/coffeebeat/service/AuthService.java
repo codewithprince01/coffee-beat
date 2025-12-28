@@ -19,6 +19,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.util.Optional;
+import java.time.LocalDateTime;
 
 /**
  * Authentication service for handling user registration and login
@@ -150,6 +151,10 @@ public class AuthService {
             User user = userRepository.findByEmail(userDetails.getUsername())
                     .orElseThrow(() -> new RuntimeException("User not found"));
 
+            // Update last active timestamp
+            user.setLastActiveAt(LocalDateTime.now());
+            userRepository.save(user);
+
             logger.info("User authenticated successfully: {}", user.getEmail());
 
             // Generate JWT tokens
@@ -204,6 +209,10 @@ public class AuthService {
                 throw new BadCredentialsException("Account is deactivated");
             }
 
+            // Update last active timestamp
+            user.setLastActiveAt(LocalDateTime.now());
+            userRepository.save(user);
+
             // Generate new tokens
             String newToken = jwtUtil.generateToken(user.getEmail(), user.getRole());
             String newRefreshToken = jwtUtil.generateRefreshToken(user.getEmail(), user.getRole());
@@ -237,6 +246,10 @@ public class AuthService {
         if (!user.isActive()) {
             throw new BadCredentialsException("Account is deactivated");
         }
+
+        // Update last active timestamp
+        user.setLastActiveAt(LocalDateTime.now());
+        userRepository.save(user);
 
         return user;
     }

@@ -20,8 +20,6 @@ com\coffeebeat\service\NotificationService.class
 com\coffeebeat\model\Booking.class
 com\coffeebeat\repository\InviteTokenRepository.class
 com\coffeebeat\controller\OrderFeedbackController.class
-com\coffeebeat\config\RazorpayConfig.class
-com\coffeebeat\controller\PaymentController.class
 com\coffeebeat\dto\AuthRequest.class
 com\coffeebeat\controller\OrderController.class
 com\coffeebeat\model\Booking$BookingStatus.class
@@ -50,6 +48,7 @@ com\coffeebeat\config\DataSeeder.class
 com\coffeebeat\dto\OrderDetailsDTO$OrderItemDTO.class
 com\coffeebeat\dto\RegisterRequest.class
 com\coffeebeat\security\JwtAuthenticationFilter.class
+com\coffeebeat\service\EmailService.class
 com\coffeebeat\controller\TestController.class
 com\coffeebeat\service\BookingService$1.class
 com\coffeebeat\model\Booking$1.class
@@ -57,7 +56,6 @@ com\coffeebeat\config\WebConfig.class
 com\coffeebeat\service\OrderFeedbackService.class
 com\coffeebeat\dto\OrderDetailsDTO$TableBookingInfo.class
 com\coffeebeat\service\OrderService$1.class
-com\coffeebeat\service\PaymentService.class
 com\coffeebeat\repository\BookingRepository.class
 com\coffeebeat\repository\OrderFeedbackRepository.class
 com\coffeebeat\exception\ResourceNotFoundException.class

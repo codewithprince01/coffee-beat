@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
-import { paymentService } from '../../services/paymentService'
 import { orderService } from '../../services/orderService'
 import { LoadingSpinner } from '../../components/ui/LoadingSpinner'
 import Layout from '../../components/Layout'
@@ -13,6 +12,7 @@ const CheckoutPayment = () => {
   const [loading, setLoading] = useState(false)
   const [selectedAddress, setSelectedAddress] = useState(null)
   const [cartTotal, setCartTotal] = useState(0)
+  const [paymentMethod, setPaymentMethod] = useState('upi') // Default to UPI
   const deliveryFee = 2.00
 
   useEffect(() => {
@@ -39,16 +39,6 @@ const CheckoutPayment = () => {
 
 
 
-  const loadRazorpayScript = () => {
-    return new Promise((resolve) => {
-      const script = document.createElement('script')
-      script.src = 'https://checkout.razorpay.com/v1/checkout.js'
-      script.onload = () => resolve(true)
-      script.onerror = () => resolve(false)
-      document.body.appendChild(script)
-    })
-  }
-
   const handlePayment = async () => {
     setLoading(true)
     try {
@@ -72,77 +62,14 @@ const CheckoutPayment = () => {
         paymentMethod: paymentMethod
       }
 
-      // If COD, create order and finish
-      if (paymentMethod === 'COD') {
-        const orderResponse = await orderService.createOrder(orderPayload)
-        toast.success(`Order placed successfully! Order #${orderResponse.id || 'Created'}`)
-        localStorage.removeItem('cart')
-        navigate('/orders')
-        return
-      }
-
-      // ONLINE PAYMENT FLOW
+      // Create order directly without payment processing
       const orderResponse = await orderService.createOrder(orderPayload)
-      const orderId = orderResponse.id
-
-      // 2. Load Razorpay Script
-      const res = await loadRazorpayScript()
-      if (!res) {
-        toast.error('Razorpay SDK failed to load. Are you online?')
-        return
-      }
-
-      // 3. Init Payment Order in Backend
-      const paymentOrder = await paymentService.createPaymentOrder(orderId)
-
-      // 4. Open Razorpay Options
-      const options = {
-        key: import.meta.env.VITE_RAZORPAY_KEY_ID,
-        amount: paymentOrder.amount,
-        currency: "INR",
-        name: "Coffee Beat",
-        description: "Order Payment",
-        order_id: paymentOrder.razorpayOrderId,
-        handler: async function (response) {
-          // 5. Verify Payment
-          const verifyData = {
-            orderId: orderId,
-            razorpayOrderId: response.razorpay_order_id,
-            razorpayPaymentId: response.razorpay_payment_id,
-            razorpaySignature: response.razorpay_signature
-          }
-
-          try {
-            const verifyRes = await paymentService.verifyPayment(verifyData)
-            if (verifyRes.status === 'success') {
-              toast.success('Payment Successful!')
-              localStorage.removeItem('cart')
-              navigate('/orders')
-            } else {
-              toast.error('Payment Verification Failed')
-            }
-          } catch (err) {
-            console.error(err)
-            toast.error('Payment verification error')
-          }
-        },
-        prefill: {
-          name: user?.name,
-          email: user?.email,
-          contact: user?.phone
-        },
-        theme: {
-          color: "#3B82F6"
-        }
-      }
-
-      const paymentObject = new window.Razorpay(options)
-      paymentObject.open()
-
-      // Handle failure case implicitly within Razorpay UI
+      toast.success(`Order placed successfully! Order #${orderResponse.id || 'Created'}`)
+      localStorage.removeItem('cart')
+      navigate('/orders')
 
     } catch (error) {
-      console.error('Payment Error:', error)
+      console.error('Order Error:', error)
       toast.error(error.response?.data?.error || 'Order processing failed')
     } finally {
       setLoading(false)
@@ -193,39 +120,38 @@ const CheckoutPayment = () => {
               </div>
             </label>
 
-            {/* Online Payment Option */}
-            <label className={`block relative bg-white rounded-lg shadow-sm p-6 border-2 cursor-pointer transition-all hover:shadow-md ${paymentMethod === 'ONLINE' ? 'border-blue-500 ring-1 ring-blue-500 bg-blue-50' : 'border-transparent hover:border-gray-300'}`}>
-              <div className="flex items-start space-x-4">
+            {/* UPI Payment Option */}
+            <label className={`block relative bg-white rounded-lg shadow-sm p-6 border-2 cursor-pointer transition-colors ${paymentMethod === 'upi' ? 'border-blue-500 ring-1 ring-blue-500' : 'border-transparent hover:border-gray-300'}`}>
+              <div className="flex items-center space-x-3">
                 <input
                   type="radio"
                   name="payment"
-                  value="ONLINE"
-                  checked={paymentMethod === 'ONLINE'}
-                  onChange={() => setPaymentMethod('ONLINE')}
-                  className="w-5 h-5 mt-1 text-blue-600 focus:ring-blue-500"
+                  value="upi"
+                  checked={paymentMethod === 'upi'}
+                  onChange={() => setPaymentMethod('upi')}
+                  className="w-5 h-5 text-blue-600 focus:ring-blue-500"
                 />
                 <div className="flex-1">
-                  <div className="flex justify-between items-center mb-2">
-                    <span className="font-semibold text-gray-900 text-lg">Pay Online</span>
-                    <span className="bg-blue-100 text-blue-800 text-xs px-2 py-1 rounded-full font-medium">Recommended</span>
-                  </div>
-                  <p className="text-gray-600 text-sm mb-4">Secure payment via Razorpay</p>
+                  <div className="font-medium text-gray-900">UPI</div>
+                  <div className="text-sm text-gray-500 mt-1">Pay via UPI (offline processing)</div>
+                </div>
+              </div>
+            </label>
 
-                  {/* Payment Icons/Badges */}
-                  <div className="flex flex-wrap gap-2">
-                    <div className="flex items-center px-2 py-1 border rounded bg-white">
-                      <span className="text-xs font-medium text-gray-600">UPI</span>
-                    </div>
-                    <div className="flex items-center px-2 py-1 border rounded bg-white">
-                      <span className="text-xs font-medium text-gray-600">Credit/Debit Card</span>
-                    </div>
-                    <div className="flex items-center px-2 py-1 border rounded bg-white">
-                      <span className="text-xs font-medium text-gray-600">NetBanking</span>
-                    </div>
-                    <div className="flex items-center px-2 py-1 border rounded bg-white">
-                      <span className="text-xs font-medium text-gray-600">Wallets</span>
-                    </div>
-                  </div>
+            {/* Credit/Debit Card Option */}
+            <label className={`block relative bg-white rounded-lg shadow-sm p-6 border-2 cursor-pointer transition-colors ${paymentMethod === 'card' ? 'border-blue-500 ring-1 ring-blue-500' : 'border-transparent hover:border-gray-300'}`}>
+              <div className="flex items-center space-x-3">
+                <input
+                  type="radio"
+                  name="payment"
+                  value="card"
+                  checked={paymentMethod === 'card'}
+                  onChange={() => setPaymentMethod('card')}
+                  className="w-5 h-5 text-blue-600 focus:ring-blue-500"
+                />
+                <div className="flex-1">
+                  <div className="font-medium text-gray-900">Credit Card / Debit Card</div>
+                  <div className="text-sm text-gray-500 mt-1">Pay via card (offline processing)</div>
                 </div>
               </div>
             </label>
@@ -254,7 +180,7 @@ const CheckoutPayment = () => {
             <button
               onClick={handlePayment}
               disabled={loading}
-              className={`w-full px-6 py-4 text-white font-semibold rounded-xl disabled:bg-gray-400 disabled:cursor-not-allowed flex justify-center items-center shadow-lg transition-all transform active:scale-95 ${paymentMethod === 'COD' ? 'bg-green-600 hover:bg-green-700 shadow-green-200' : 'bg-blue-600 hover:bg-blue-700 shadow-blue-200'}`}
+              className={`w-full px-6 py-4 text-white font-semibold rounded-xl disabled:bg-gray-400 disabled:cursor-not-allowed flex justify-center items-center shadow-lg transition-all transform active:scale-95 ${paymentMethod === 'cod' ? 'bg-green-600 hover:bg-green-700 shadow-green-200' : 'bg-blue-600 hover:bg-blue-700 shadow-blue-200'}`}
             >
               {loading ? (
                 <LoadingSpinner size="small" color="white" />
@@ -265,8 +191,8 @@ const CheckoutPayment = () => {
 
             <div className="text-center">
               <span className="text-xs text-gray-400 flex items-center justify-center gap-1">
-                <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
-                100% Secure Transaction
+                <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                Order will be confirmed after payment verification
               </span>
             </div>
           </div>
