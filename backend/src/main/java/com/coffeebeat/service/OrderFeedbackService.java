@@ -46,14 +46,16 @@ public class OrderFeedbackService {
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new IllegalArgumentException("Order not found: " + orderId));
 
-        // Check if order belongs to the user
-        if (!order.getUserId().equals(userEmail) && !order.getUserId().equals(user.getId())) {
+        // Check if order belongs to the user (order.getUserId() can be email or ID)
+        boolean orderBelongsToUser = order.getUserId().equals(userEmail) || order.getUserId().equals(user.getId());
+        if (!orderBelongsToUser) {
             throw new IllegalArgumentException("Order does not belong to this user");
         }
 
-        // Check if order is completed
-        if (order.getStatus() != Order.OrderStatus.COMPLETED) {
-            throw new IllegalArgumentException("Feedback can only be given for completed orders");
+        // Check if order is completed or served (both should allow feedback)
+        if (order.getStatus() != Order.OrderStatus.COMPLETED && order.getStatus() != Order.OrderStatus.SERVED) {
+            logger.warn("Order status not eligible for feedback: {}", order.getStatus());
+            throw new IllegalArgumentException("Feedback can only be given for completed or served orders");
         }
 
         // Check if feedback already exists for this order
