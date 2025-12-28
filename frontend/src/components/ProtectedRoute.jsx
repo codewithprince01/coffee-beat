@@ -13,8 +13,8 @@ export const ProtectedRoute = ({ children, requiredRole }) => {
 
   // Check if user has required role (if specified)
   // Handle both ROLE_ and non-ROLE_ formats
-  const normalizedUserRole = user?.role?.startsWith('ROLE_') ? user.role : `ROLE_${user?.role}`;
-  const normalizedRequiredRole = requiredRole?.startsWith('ROLE_') ? requiredRole : `ROLE_${requiredRole}`;
+  const normalizedUserRole = user?.role ? (user.role.startsWith('ROLE_') ? user.role : `ROLE_${user.role}`) : null;
+  const normalizedRequiredRole = requiredRole ? (requiredRole.startsWith('ROLE_') ? requiredRole : `ROLE_${requiredRole}`) : null;
   
   console.log('ProtectedRoute - Normalized User Role:', normalizedUserRole, 'Normalized Required Role:', normalizedRequiredRole)
   

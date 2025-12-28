@@ -5,8 +5,6 @@ import Navbar from '../components/Navbar'
 export const HomePage = () => {
   const { isAuthenticated } = useAuth()
   
-  console.log('HomePage rendering, isAuthenticated:', isAuthenticated)
-
   return (
     <div className="min-h-screen">
       <Navbar />

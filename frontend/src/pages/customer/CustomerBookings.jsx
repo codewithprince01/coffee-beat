@@ -56,14 +56,12 @@ const CustomerBookings = () => {
         updateBookingStatusesBasedOnTime()
       }, 30000) // Refresh every 30 seconds and check time-based status
     } else {
-      console.log('User not authenticated, skipping bookings fetch')
       setLoading(false)
     }
     
     // Listen for localStorage changes (when waiter clears tables)
     const handleStorageChange = (e) => {
       if (e.key === 'clearedBookings') {
-        console.log('Cleared bookings updated by waiter, refreshing...')
         fetchBookings()
         updateBookingStatusesBasedOnTime()
       }
@@ -71,9 +69,7 @@ const CustomerBookings = () => {
     
     // Listen for custom tableCleared events from waiter
     const handleTableCleared = (e) => {
-      console.log('Received tableCleared event:', e.detail)
       const bookingId = e.detail.bookingId
-      console.log(`Booking ${bookingId} cleared by waiter, updating status to COMPLETED`)
       
       // Update the specific booking to COMPLETED immediately
       setBookings(prevBookings => 
@@ -104,39 +100,30 @@ const CustomerBookings = () => {
     const now = new Date()
     const completedBookings = JSON.parse(localStorage.getItem('clearedBookings') || '[]')
     
-    console.log('Checking booking statuses at:', now.toISOString())
-    console.log('Completed bookings from localStorage:', completedBookings)
     
     setBookings(prevBookings => {
       const updatedBookings = prevBookings.map(booking => {
         // If booking is marked as cleared by waiter, set to COMPLETED
         if (completedBookings.includes(booking.id)) {
-          console.log(`Booking ${booking.id} marked as completed by waiter`)
           return { ...booking, status: 'COMPLETED' }
         }
         
         const bookingTime = new Date(booking.timeSlot)
         const twoHoursBeforeBooking = new Date(bookingTime.getTime() - (2 * 60 * 60 * 1000)) // 2 hours before
         
-        console.log(`Booking ${booking.id} time:`, bookingTime.toISOString())
-        console.log(`Two hours before booking:`, twoHoursBeforeBooking.toISOString())
-        console.log(`Current time:`, now.toISOString())
         
         // If current time is before 2 hours of booking, keep as BOOKED
         if (now < twoHoursBeforeBooking && booking.status === 'BOOKED') {
-          console.log(`Booking ${booking.id} is more than 2 hours away, keeping BOOKED`)
           return { ...booking, status: 'BOOKED' }
         }
         
         // If current time is between 2 hours before and booking time, show as RESERVED
         if (now >= twoHoursBeforeBooking && now < bookingTime && (booking.status === 'BOOKED' || booking.status === 'RESERVED')) {
-          console.log(`Booking ${booking.id} is within 2 hours, updating to RESERVED`)
           return { ...booking, status: 'RESERVED' }
         }
         
         // If booking time has passed and status is still BOOKED or RESERVED, change to OCCUPIED
         if (now >= bookingTime && (booking.status === 'BOOKED' || booking.status === 'RESERVED')) {
-          console.log(`Booking ${booking.id} time passed, updating to OCCUPIED`)
           return { ...booking, status: 'OCCUPIED' }
         }
         
@@ -146,8 +133,6 @@ const CustomerBookings = () => {
       // Check for specific booking ID #6932db59f698b041ab13d322
       const specificBooking = updatedBookings.find(b => b.id === '6932db59f698b041ab13d322')
       if (specificBooking) {
-        console.log('Specific booking #6932db59f698b041ab13d322 status:', specificBooking.status)
-        console.log('Specific booking time:', new Date(specificBooking.timeSlot).toISOString())
       }
       
       return updatedBookings
@@ -157,18 +142,11 @@ const CustomerBookings = () => {
   const fetchBookings = async () => {
     try {
       setLoading(true)
-      console.log('Fetching customer bookings...')
-      console.log('Current user:', user)
-      console.log('Is authenticated:', isAuthenticated)
-      console.log('Token in localStorage:', localStorage.getItem('token') ? 'Present' : 'Missing')
       
       let bookingsData = []
       try {
-        console.log('Making API call to getCustomerBookings...')
         const data = await bookingService.getCustomerBookings()
-        console.log('API response received:', data)
         bookingsData = data || []
-        console.log('Bookings fetched:', bookingsData.length)
       } catch (apiError) {
         console.error('API failed with detailed error:', apiError)
         console.error('Error response:', apiError.response)
@@ -206,7 +184,6 @@ const CustomerBookings = () => {
       
       const processedData = bookingsData.map(booking => {
         if (completedBookings.includes(booking.id)) {
-          console.log(`Booking ${booking.id} marked as completed from localStorage`)
           return { ...booking, status: 'COMPLETED' }
         }
         return booking
@@ -235,7 +212,6 @@ const CustomerBookings = () => {
       })
       
       setBookings(sortedBookings)
-      console.log('Customer bookings loaded:', sortedBookings.length)
       
     } catch (error) {
       console.error('Failed to fetch customer bookings:', error)
@@ -303,7 +279,6 @@ const CustomerBookings = () => {
         userId: user?.id || "6931bb3ad41b96691ca6ad27" // Add userId back
       }
       
-      console.log('Creating booking with data:', bookingServiceData)
       
       // Use bookingService which handles authentication properly
       await bookingService.createBooking(bookingServiceData)

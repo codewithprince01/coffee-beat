@@ -30,23 +30,18 @@ export const MenuPage = () => {
 
   // Helper function to get the correct image URL
   const getProductImageUrl = (product) => {
-    console.log('getProductImageUrl called with:', product); // Debug
     if (product && product.imageUrl) {
-      console.log('Using imageUrl:', product.imageUrl); // Debug
 
       // Check if it's a stored uploaded image
       if (product.imageUrl.startsWith('/images/products/')) {
         const filename = product.imageUrl.split('/').pop()
-        console.log('Looking for stored image:', filename); // Debug
         // Try to get from memory storage first
         const uploadedImage = getUploadedImage(filename)
         if (uploadedImage) {
-          console.log('Found uploaded image in memory'); // Debug
           return uploadedImage // Return the base64 data from memory
         }
         // Fallback to localStorage check
         const storedImage = getStoredImage(filename)
-        console.log('Stored image found:', !!storedImage); // Debug
         if (storedImage) {
           return storedImage
         }
@@ -54,22 +49,18 @@ export const MenuPage = () => {
 
       // For menu images (like /images/menu/), return directly
       if (product.imageUrl && product.imageUrl.startsWith('/images/menu/')) {
-        console.log('Using menu image directly:', product.imageUrl); // Debug
         return product.imageUrl
       }
 
       // For backend uploaded images (like /uploads/products/), return with full URL
       if (product.imageUrl && product.imageUrl.startsWith('/uploads/')) {
-        console.log('Using backend uploaded image:', product.imageUrl); // Debug
         return `${import.meta.env.VITE_API_URL || 'http://localhost:8081'}${product.imageUrl}`
       }
 
       // For base64 images, check if it's valid
       if (product.imageUrl && product.imageUrl.startsWith('data:')) {
-        console.log('Checking base64 image:', product.imageUrl.substring(0, 30)); // Debug
         // If it's the shortened "data:image/..." from backend, use default image
         if (product.imageUrl === 'data:image/...' || product.imageUrl.startsWith('data:image/...') || product.imageUrl.length < 50) {
-          console.log('Using default image for invalid/short data URL'); // Debug
           // Use placeholder images based on product category
           const category = product.category?.toLowerCase() || 'coffee'
           const placeholderImages = {
@@ -92,15 +83,11 @@ export const MenuPage = () => {
     }
 
     // If no imageUrl, use default
-    console.log('Using default image'); // Debug
     return '/images/menu/espresso.svg'
   }
 
   // Helper function for cart items (use same logic as menu products)
   const getCartItemImageUrl = (item) => {
-    console.log('Cart item in getCartItemImageUrl:', item); // Debug
-    console.log('Cart item imageUrl:', item?.imageUrl); // Debug
-    console.log('Cart item name:', item?.name); // Debug
     // Use the same logic as getProductImageUrl for consistency
     return getProductImageUrl(item)
   }

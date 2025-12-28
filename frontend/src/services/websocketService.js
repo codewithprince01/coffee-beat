@@ -22,7 +22,7 @@ class WebSocketService {
     const cleanBaseUrl = BASE_URL.replace(/\/api$/, '');
     const wsUrl = `${cleanBaseUrl}/ws`;
 
-    console.log('🔌 Connecting to WebSocket at:', wsUrl);
+    // console.log('🔌 Connecting to WebSocket at:', wsUrl);
 
     return new Promise((resolve, reject) => {
       const socket = new SockJS(wsUrl)
@@ -33,7 +33,7 @@ class WebSocketService {
           Authorization: `Bearer ${token}`,
         },
         debug: (str) => {
-          // console.log('WebSocket Debug:', str)
+          // // console.log('WebSocket Debug:', str)
         },
         reconnectDelay: 5000,
         heartbeatIncoming: 4000,
@@ -41,7 +41,7 @@ class WebSocketService {
       })
 
       this.client.onConnect = (frame) => {
-        console.log('Connected to WebSocket:', frame)
+        // console.log('Connected to WebSocket:', frame)
         this.connected = true
         resolve()
       }
@@ -53,7 +53,7 @@ class WebSocketService {
       }
 
       this.client.onDisconnect = () => {
-        console.log('Disconnected from WebSocket')
+        // console.log('Disconnected from WebSocket')
         this.connected = false
         this.subscriptions.clear()
       }

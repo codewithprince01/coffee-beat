@@ -3,15 +3,10 @@ import api from './authService'
 export const orderService = {
   // Create order
   createOrder: async (orderData) => {
-    console.log('Creating order via backend API...')
-    console.log('Raw orderData received:', orderData)
-    console.log('Items in orderData:', orderData.items)
-
     // Transform order data to match backend CreateOrderRequest format
     const createOrderRequest = {
       items: orderData.items.map(item => {
         const productId = item.productId || item.id
-        console.log('Mapping item:', item.name, 'productId:', productId, 'quantity:', item.quantity)
         return {
           productId: productId,
           quantity: item.quantity || 1
@@ -21,9 +16,7 @@ export const orderService = {
       tableBookingId: orderData.tableBookingId || null
     }
 
-    console.log('Final order request being sent:', JSON.stringify(createOrderRequest, null, 2))
     const response = await api.post('/orders', createOrderRequest)
-    console.log('Order created successfully:', response.data)
     return response.data
   },
 
@@ -47,26 +40,20 @@ export const orderService = {
 
   // Get my orders
   getMyOrders: async (params = {}) => {
-    console.log('Loading orders from backend API...')
     const response = await api.get('/orders/my-orders', { params })
-    console.log('Loaded orders from backend:', response.data)
     return response.data
   },
 
   // Get customer orders (alias for getMyOrders)
   getCustomerOrders: async (params = {}) => {
-    console.log('Loading customer orders from backend API...')
     const response = await api.get('/orders/my-orders', { params })
-    console.log('Loaded customer orders from backend:', response.data)
     return response.data
   },
 
   // Update order status
   updateOrderStatus: async (id, status) => {
-    console.log('Updating order status via backend API...', { id, status })
     try {
       const response = await api.put(`/orders/${id}/status`, { status })
-      console.log('Order status updated successfully:', response.data)
       return response.data
     } catch (error) {
       console.error('Order status update failed:', {
@@ -88,9 +75,7 @@ export const orderService = {
 
   // Cancel order
   cancelOrder: async (id) => {
-    console.log('Cancelling order via backend API...')
     const response = await api.put(`/orders/${id}/cancel`)
-    console.log('Order cancelled successfully:', response.data)
     return response.data
   },
 

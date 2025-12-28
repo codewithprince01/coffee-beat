@@ -18,11 +18,11 @@ import axios from 'axios';
 // Get base URL from environment or use default
 const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8081';
 
-console.log('🔧 API Configuration:', {
-  BASE_URL,
-  VITE_API_URL: import.meta.env.VITE_API_URL,
-  MODE: import.meta.env.MODE
-});
+// // console.log('🔧 API Configuration:', {
+//   BASE_URL,
+//   VITE_API_URL: import.meta.env.VITE_API_URL,
+//   MODE: import.meta.env.MODE
+// });
 
 /**
  * Create axios instance with proper configuration
@@ -42,13 +42,13 @@ const api = axios.create({
 api.interceptors.request.use(
   (config) => {
     // Log request details for debugging
-    console.log('📤 API Request:', {
-      method: config.method?.toUpperCase(),
-      url: config.url,
-      fullURL: `${config.baseURL}${config.url}`,
-      headers: config.headers,
-      data: config.data
-    });
+    // console.log('📤 API Request:', {
+    //   method: config.method?.toUpperCase(),
+    //   url: config.url,
+    //   fullURL: `${config.baseURL}${config.url}`,
+    //   headers: config.headers,
+    //   data: config.data
+    // });
 
     // Add auth token if available
     const token = localStorage.getItem('token');
@@ -70,12 +70,12 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => {
     // Log successful response
-    console.log('✅ API Response:', {
-      status: response.status,
-      statusText: response.statusText,
-      url: response.config.url,
-      data: response.data
-    });
+    // console.log('✅ API Response:', {
+    //   status: response.status,
+    //   statusText: response.statusText,
+    //   url: response.config.url,
+    //   data: response.data
+    // });
     return response;
   },
   async (error) => {
@@ -100,7 +100,7 @@ api.interceptors.response.use(
       // Only attempt refresh if we have both tokens
       if (accessToken && refreshToken) {
         try {
-          console.log('🔄 Attempting token refresh...');
+          // console.log('🔄 Attempting token refresh...');
 
           const response = await axios.post(
             `${BASE_URL}/api/auth/refresh`,
@@ -138,7 +138,7 @@ api.interceptors.response.use(
         }
       } else {
         // No tokens available, don't attempt refresh
-        console.log('🚫 No tokens available for refresh');
+        // console.log('🚫 No tokens available for refresh');
         // Don't clear localStorage as there might be nothing to clear
         // Don't redirect as this might be an initial unauthenticated request
       }
@@ -199,7 +199,7 @@ export const authService = {
    * @returns {Promise<Object>} - { accessToken, refreshToken, user }
    */
   login: async (credentials) => {
-    console.log('🔐 Login attempt:', { email: credentials.email });
+    // console.log('🔐 Login attempt:', { email: credentials.email });
 
     try {
       const response = await api.post('/auth/login', {
@@ -213,7 +213,7 @@ export const authService = {
         localStorage.setItem('refreshToken', response.data.refreshToken);
         localStorage.setItem('user', JSON.stringify(response.data.user));
 
-        console.log('✅ Login successful, tokens stored');
+        // console.log('✅ Login successful, tokens stored');
       }
 
       return response.data;
@@ -268,7 +268,7 @@ export const authService = {
         localStorage.setItem('refreshToken', response.data.refreshToken);
         localStorage.setItem('user', JSON.stringify(response.data.user));
 
-        console.log('✅ Registration successful, tokens stored');
+        // console.log('✅ Registration successful, tokens stored');
       }
 
       return response.data;
@@ -300,7 +300,7 @@ export const authService = {
    * Logout user
    */
   logout: async () => {
-    console.log('👋 Logout');
+    // console.log('👋 Logout');
 
     try {
       await api.post('/auth/logout');
@@ -378,7 +378,7 @@ export const authService = {
    * @returns {Promise<Object>} - Updated user object
    */
   updateProfile: async (profileData) => {
-    console.log('📝 Updating profile');
+    // console.log('📝 Updating profile');
 
     try {
       const response = await api.put('/auth/profile', profileData);
@@ -386,7 +386,7 @@ export const authService = {
       // Update stored user data
       if (response.data) {
         localStorage.setItem('user', JSON.stringify(response.data));
-        console.log('✅ Profile updated successfully');
+        // console.log('✅ Profile updated successfully');
       }
 
       return response.data;
@@ -402,7 +402,7 @@ export const authService = {
    * @returns {Promise<Object>} - Success message
    */
   changePassword: async (passwordData) => {
-    console.log('🔐 Changing password');
+    // console.log('🔐 Changing password');
 
     try {
       const response = await api.put('/auth/change-password', {
@@ -410,7 +410,7 @@ export const authService = {
         newPassword: passwordData.newPassword
       });
 
-      console.log('✅ Password changed successfully');
+      // console.log('✅ Password changed successfully');
       return response.data;
     } catch (error) {
       console.error('❌ Password change failed:', error);
@@ -436,7 +436,7 @@ export const authService = {
    * @returns {Promise<Object>} - Success message
    */
   deleteAccount: async () => {
-    console.log('🗑️ Deleting account');
+    // console.log('🗑️ Deleting account');
 
     try {
       const response = await api.delete('/auth/account');
@@ -446,7 +446,7 @@ export const authService = {
       localStorage.removeItem('refreshToken');
       localStorage.removeItem('user');
 
-      console.log('✅ Account deleted successfully');
+      // console.log('✅ Account deleted successfully');
       return response.data;
     } catch (error) {
       console.error('❌ Account deletion failed:', error);

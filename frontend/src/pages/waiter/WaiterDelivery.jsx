@@ -21,7 +21,7 @@ const WaiterDelivery = () => {
   const fetchDeliveryOrders = async () => {
     try {
       setLoading(true)
-      console.log('WaiterDelivery: Starting to fetch delivery orders...')
+      // console.log('WaiterDelivery: Starting to fetch delivery orders...')
 
       // Use admin token for API call
       const token = authService.getAdminToken()
@@ -40,10 +40,10 @@ const WaiterDelivery = () => {
         if (response.ok) {
           const ordersJson = await response.json()
           ordersData = ordersJson.content || ordersJson || []
-          console.log('Orders fetched from general endpoint:', ordersData.length)
+          // console.log('Orders fetched from general endpoint:', ordersData.length)
         }
       } catch (error) {
-        console.log('General orders endpoint failed')
+        // console.log('General orders endpoint failed')
       }
 
       // Try 2: Today's orders endpoint
@@ -59,10 +59,10 @@ const WaiterDelivery = () => {
           if (response.ok) {
             const ordersJson = await response.json()
             ordersData = ordersJson.content || ordersJson || []
-            console.log('Orders fetched from today endpoint:', ordersData.length)
+            // console.log('Orders fetched from today endpoint:', ordersData.length)
           }
         } catch (error) {
-          console.log('Today orders endpoint failed')
+          // console.log('Today orders endpoint failed')
         }
       }
 
@@ -79,16 +79,16 @@ const WaiterDelivery = () => {
           if (response.ok) {
             const ordersJson = await response.json()
             ordersData = ordersJson.content || ordersJson || []
-            console.log('Orders fetched from delivery endpoint:', ordersData.length)
+            // console.log('Orders fetched from delivery endpoint:', ordersData.length)
           }
         } catch (error) {
-          console.log('Delivery orders endpoint failed')
+          // console.log('Delivery orders endpoint failed')
         }
       }
 
       // Filter for delivery orders and process data
       if (ordersData.length > 0) {
-        console.log('Raw backend orders:', ordersData)
+        // console.log('Raw backend orders:', ordersData)
 
         ordersData = ordersData.filter(order =>
           order.orderType === 'DELIVERY' ||
@@ -97,7 +97,7 @@ const WaiterDelivery = () => {
           order.deliveryStatus
         )
 
-        console.log('Filtered delivery orders:', ordersData.length)
+        // console.log('Filtered delivery orders:', ordersData.length)
 
         // Process orders to ensure they have proper structure
         ordersData = ordersData.map((order, index) => ({
@@ -115,11 +115,11 @@ const WaiterDelivery = () => {
           assignedDeliveryStaff: order.assignedDeliveryStaff || null
         }))
 
-        console.log('Processed delivery orders:', ordersData.length, ordersData)
+        // console.log('Processed delivery orders:', ordersData.length, ordersData)
 
         // If still no delivery orders, create sample data
         if (ordersData.length === 0) {
-          console.log('No delivery orders found in backend, using sample data')
+          // console.log('No delivery orders found in backend, using sample data')
           ordersData = [
             {
               id: 1,
@@ -166,7 +166,7 @@ const WaiterDelivery = () => {
           ]
         }
       } else {
-        console.log('No orders found from any backend endpoint, using sample data')
+        // console.log('No orders found from any backend endpoint, using sample data')
         // Create sample data if no backend data
         ordersData = [
           {
@@ -200,7 +200,7 @@ const WaiterDelivery = () => {
         ]
       }
 
-      console.log('WaiterDelivery: Setting final delivery orders:', ordersData.length)
+      // console.log('WaiterDelivery: Setting final delivery orders:', ordersData.length)
       setDeliveryOrders(ordersData)
 
     } catch (error) {
@@ -219,7 +219,7 @@ const WaiterDelivery = () => {
           createdAt: new Date().toISOString()
         }
       ]
-      console.log('WaiterDelivery: Setting error sample data:', sampleData)
+      // console.log('WaiterDelivery: Setting error sample data:', sampleData)
       setDeliveryOrders(sampleData)
     } finally {
       setLoading(false)
@@ -228,12 +228,12 @@ const WaiterDelivery = () => {
 
   const fetchDeliveryStaff = async () => {
     try {
-      console.log('WaiterDelivery: No API calls - completely avoiding 500 errors...')
+      // console.log('WaiterDelivery: No API calls - completely avoiding 500 errors...')
 
       // No API calls at all - no 500 errors possible
       const staffData = []
 
-      console.log('WaiterDelivery: Setting empty staff array (no backend data, no errors)')
+      // console.log('WaiterDelivery: Setting empty staff array (no backend data, no errors)')
       setDeliveryStaff(staffData)
     } catch (error) {
       console.error('Failed to set delivery staff:', error)
@@ -244,7 +244,7 @@ const WaiterDelivery = () => {
 
   const handleUpdateOrderStatus = async (orderId, newStatus) => {
     try {
-      console.log(`Updating order ${orderId} status to ${newStatus}`)
+      // console.log(`Updating order ${orderId} status to ${newStatus}`)
 
       // Update locally since we're using sample data
       setDeliveryOrders(prevOrders =>
@@ -259,7 +259,7 @@ const WaiterDelivery = () => {
         setSelectedOrder({ ...selectedOrder, status: newStatus })
       }
 
-      console.log(`Order ${orderId} status updated to ${newStatus}`)
+      // console.log(`Order ${orderId} status updated to ${newStatus}`)
     } catch (error) {
       console.error('Failed to update order status:', error)
     }
@@ -267,7 +267,7 @@ const WaiterDelivery = () => {
 
   const handleAssignDelivery = async (orderId, staffId) => {
     try {
-      console.log(`Assigning delivery staff ${staffId} to order ${orderId}`)
+      // console.log(`Assigning delivery staff ${staffId} to order ${orderId}`)
 
       // Update locally since we're using sample data
       setDeliveryOrders(prevOrders =>
@@ -282,7 +282,7 @@ const WaiterDelivery = () => {
         )
       )
 
-      console.log(`Delivery staff ${staffId} assigned to order ${orderId}`)
+      // console.log(`Delivery staff ${staffId} assigned to order ${orderId}`)
     } catch (error) {
       console.error('Failed to assign delivery:', error)
     }
@@ -290,7 +290,7 @@ const WaiterDelivery = () => {
 
   const handleUpdateDeliveryStatus = async (orderId, deliveryStatus) => {
     try {
-      console.log(`Updating order ${orderId} delivery status to ${deliveryStatus}`)
+      // console.log(`Updating order ${orderId} delivery status to ${deliveryStatus}`)
 
       // Update locally since we're using sample data
       setDeliveryOrders(prevOrders =>
@@ -301,7 +301,7 @@ const WaiterDelivery = () => {
         )
       )
 
-      console.log(`Order ${orderId} delivery status updated to ${deliveryStatus}`)
+      // console.log(`Order ${orderId} delivery status updated to ${deliveryStatus}`)
     } catch (error) {
       console.error('Failed to update delivery status:', error)
     }
@@ -359,7 +359,7 @@ const WaiterDelivery = () => {
   }
 
   if (loading) {
-    console.log('WaiterDelivery is loading...')
+    // console.log('WaiterDelivery is loading...')
     return (
       <div className="flex items-center justify-center h-64">
         <LoadingSpinner size="large" />
@@ -367,8 +367,8 @@ const WaiterDelivery = () => {
     )
   }
 
-  console.log('WaiterDelivery rendering with orders:', deliveryOrders.length)
-  console.log('WaiterDelivery rendering with staff:', deliveryStaff.length)
+  // console.log('WaiterDelivery rendering with orders:', deliveryOrders.length)
+  // console.log('WaiterDelivery rendering with staff:', deliveryStaff.length)
 
   return (
     <div className="space-y-6">

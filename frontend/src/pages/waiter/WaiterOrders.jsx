@@ -95,10 +95,10 @@ const WaiterOrders = () => {
           }
         }))
 
-        console.log('WaiterOrders fetched and processed:', ordersData.length, ordersData)
+        // console.log('WaiterOrders fetched and processed:', ordersData.length, ordersData)
         setOrders(ordersData)
       } else {
-        console.log('Direct API failed, trying service')
+        // console.log('Direct API failed, trying service')
         const data = await orderService.getWaiterOrders()
         setOrders(data.content || data)
       }
@@ -119,7 +119,7 @@ const WaiterOrders = () => {
 
   const handleUpdateOrderStatus = async (orderId, newStatus) => {
     try {
-      console.log(`Updating order ${orderId} to status: ${newStatus}`)
+      // console.log(`Updating order ${orderId} to status: ${newStatus}`)
 
       // Use admin token for API call
       const token = authService.getAdminToken()
@@ -137,7 +137,7 @@ const WaiterOrders = () => {
       })
 
       if (response.ok) {
-        console.log('Order status updated successfully')
+        // console.log('Order status updated successfully')
         fetchOrders()
         if (selectedOrder && selectedOrder.id === orderId) {
           setSelectedOrder({ ...selectedOrder, status: newStatus })
@@ -152,7 +152,7 @@ const WaiterOrders = () => {
 
   const handleCompleteOrder = async (orderId) => {
     try {
-      console.log(`Completing order ${orderId}`)
+      // console.log(`Completing order ${orderId}`)
 
       // Use admin token for API call
       const token = authService.getAdminToken()
@@ -170,7 +170,7 @@ const WaiterOrders = () => {
       })
 
       if (response.ok) {
-        console.log('Order completed successfully')
+        // console.log('Order completed successfully')
         fetchOrders()
         setShowOrderDetails(false)
         setSelectedOrder(null)
@@ -202,7 +202,7 @@ const WaiterOrders = () => {
         status: 'PENDING'
       }
 
-      console.log('Creating order with data:', backendOrderData)
+      // console.log('Creating order with data:', backendOrderData)
 
       const response = await fetch('http://localhost:8081/api/orders', {
         method: 'POST',
@@ -215,14 +215,15 @@ const WaiterOrders = () => {
 
       if (response.ok) {
         const result = await response.json()
-        console.log('Order created successfully:', result)
+        // console.log('Order created successfully:', result)
         fetchOrders()
         setShowCreateOrder(false)
         toast.success('Order created successfully!')
       } else {
         const errorData = await response.json()
         console.error('Order creation failed:', errorData)
-        toast.error(`Failed to create order: ${errorData.message}`)
+        const errorMessage = errorData.message || errorData.error || 'Unknown error occurred'
+        toast.error(`Failed to create order: ${errorMessage}`)
       }
     } catch (error) {
       console.error('Failed to create order:', error)
@@ -646,7 +647,22 @@ const CreateOrderForm = ({ onSubmit, onCancel, existingBookings = [] }) => {
 
         if (response.ok) {
           const data = await response.json()
-          const productsData = data.content || data || []
+          
+          // Handle different response structures
+          let productsData = []
+          if (Array.isArray(data)) {
+            productsData = data
+          } else if (data.content && Array.isArray(data.content)) {
+            productsData = data.content
+          } else if (data.data && Array.isArray(data.data)) {
+            productsData = data.data
+          } else if (data.products && Array.isArray(data.products)) {
+            productsData = data.products
+          } else {
+            // If it's an object, try to find any array property
+            const arrays = Object.values(data).filter(Array.isArray)
+            productsData = arrays.length > 0 ? arrays[0] : []
+          }
 
           // Transform products to menu items format
           const menuItemsData = productsData.map(product => ({
@@ -658,7 +674,7 @@ const CreateOrderForm = ({ onSubmit, onCancel, existingBookings = [] }) => {
           }))
 
           setMenuItems(menuItemsData)
-          console.log('Loaded menu items from backend:', menuItemsData.length)
+          // console.log('Loaded menu items from backend:', menuItemsData.length)
         } else {
           // Fallback to sample menu items if API fails
           setMenuItems([

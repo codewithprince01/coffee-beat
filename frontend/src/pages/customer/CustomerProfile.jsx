@@ -49,14 +49,12 @@ const CustomerProfile = () => {
 
   const fetchAccountSummary = async () => {
     try {
-      console.log('Fetching customer account summary...')
       
       let orders = []
       let bookings = []
       
       try {
         const ordersResponse = await orderService.getMyOrders()
-        console.log('Orders response:', ordersResponse)
         
         // Handle different response formats
         if (Array.isArray(ordersResponse)) {
@@ -69,7 +67,6 @@ const CustomerProfile = () => {
           orders = []
         }
         
-        console.log('Orders processed:', orders.length)
       } catch (orderError) {
         console.error('Failed to fetch orders, using sample data:', orderError)
         orders = [
@@ -91,7 +88,6 @@ const CustomerProfile = () => {
       try {
         const bookingsResponse = await bookingService.getCustomerBookings()
         bookings = bookingsResponse || []
-        console.log('Bookings processed:', bookings.length)
       } catch (bookingError) {
         console.error('Failed to fetch bookings, using sample data:', bookingError)
         bookings = [
@@ -131,7 +127,6 @@ const CustomerProfile = () => {
         recentBookings
       })
       
-      console.log('Account summary loaded:', { totalOrders, totalBookings, totalSpent })
       
     } catch (error) {
       console.error('Failed to fetch account summary:', error)
@@ -169,12 +164,10 @@ const CustomerProfile = () => {
   const fetchUserData = async () => {
     try {
       setLoading(true)
-      console.log('Fetching user data from backend...')
       
       // Try backend first - primary storage
       try {
         const data = await authService.getCurrentUser()
-        console.log('Backend data received:', data)
         
         const profileData = {
           firstName: data.name?.split(' ')[0] || '',
@@ -194,10 +187,8 @@ const CustomerProfile = () => {
         
         // Always save to localStorage as backup
         localStorage.setItem('userProfile', JSON.stringify(profileData))
-        console.log('Profile saved to localStorage as backup')
         
       } catch (backendError) {
-        console.log('Backend failed, loading from localStorage:', backendError)
         
         // Clear ALL hardcoded addresses from localStorage for this user
         const userAddressKey = `userAddress_${data.email}`
@@ -205,21 +196,18 @@ const CustomerProfile = () => {
         
         // Check and clear user-specific address
         if (storedAddress && (storedAddress.includes('Dehradun') || storedAddress.includes('chuttmalpur'))) {
-          console.log('Clearing hardcoded address for user:', data.email)
           localStorage.removeItem(userAddressKey)
         }
         
         // Clear generic address key
         const genericAddress = localStorage.getItem('userAddress')
         if (genericAddress && (genericAddress.includes('Dehradun') || genericAddress.includes('chuttmalpur'))) {
-          console.log('Clearing generic hardcoded address')
           localStorage.removeItem('userAddress')
         }
         
         // Clear any userProfile that contains hardcoded address
         const userProfile = localStorage.getItem('userProfile')
         if (userProfile && (userProfile.includes('Dehradun') || userProfile.includes('chuttmalpur'))) {
-          console.log('Clearing userProfile with hardcoded address')
           localStorage.removeItem('userProfile')
         }
         
@@ -228,7 +216,6 @@ const CustomerProfile = () => {
           const key = localStorage.key(i)
           const value = localStorage.getItem(key)
           if (value && (value.includes('Dehradun') || value.includes('chuttmalpur') || value.includes('247662') || value.includes('09389825898'))) {
-            console.log('Clearing localStorage key with hardcoded address:', key)
             localStorage.removeItem(key)
           }
         }
@@ -239,7 +226,6 @@ const CustomerProfile = () => {
           const profileData = JSON.parse(savedProfile)
           setUserData(profileData)
           setFormData(profileData)
-          console.log('Loaded from localStorage fallback')
         } else {
           setUserData(null)
         }
@@ -256,14 +242,12 @@ const CustomerProfile = () => {
   const handleUpdateProfile = async (e) => {
     e.preventDefault()
     try {
-      console.log('Saving profile to localStorage...')
       
       // Save directly to localStorage - skip backend entirely
       localStorage.setItem('userProfile', JSON.stringify(formData))
       setUserData(formData)
       setEditMode(false)
       
-      console.log('Profile saved successfully to localStorage')
       toast.success('Profile updated successfully')
       
       // Try backend in background (don't wait and don't show errors)
@@ -275,9 +259,7 @@ const CustomerProfile = () => {
         }
         
         authService.updateProfile(backendData).then(response => {
-          console.log('Background backend sync successful:', response)
         }).catch(error => {
-          console.log('Background backend sync failed (expected):', error.message)
         })
       }, 1000)
       
@@ -812,7 +794,6 @@ const CustomerProfile = () => {
                 <button
                   onClick={() => {
                     // Save preferences logic here
-                    console.log('Saving preferences:', formData.preferences)
                   }}
                   className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
                 >

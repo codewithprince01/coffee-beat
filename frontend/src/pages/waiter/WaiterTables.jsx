@@ -29,7 +29,7 @@ const WaiterTables = () => {
       setLoading(true)
 
       // Try to get real booking data from orders API (since orders work)
-      console.log('Fetching real data from working endpoints')
+      // console.log('Fetching real data from working endpoints')
 
       let bookingsData = []
       const token = authService.getAdminToken()
@@ -46,8 +46,8 @@ const WaiterTables = () => {
         if (ordersResponse.ok) {
           const ordersJson = await ordersResponse.json()
           const ordersData = ordersJson.content || ordersJson || []
-          console.log('Orders fetched, looking for booking data:', ordersData.length)
-          console.log('Sample order data:', ordersData[0])
+          // console.log('Orders fetched, looking for booking data:', ordersData.length)
+          // console.log('Sample order data:', ordersData[0])
 
           // Extract booking information from orders (any order with tableNumber)
           bookingsData = ordersData
@@ -119,16 +119,16 @@ const WaiterTables = () => {
               }
             })
 
-          console.log('Bookings extracted from orders:', bookingsData.length)
-          console.log('Sample booking data:', bookingsData[0])
+          // console.log('Bookings extracted from orders:', bookingsData.length)
+          // console.log('Sample booking data:', bookingsData[0])
         }
       } catch (error) {
-        console.log('Orders API failed, no booking data available')
+        // console.log('Orders API failed, no booking data available')
       }
 
       // If no booking data from orders, skip direct booking API call (it's failing with 403)
       if (bookingsData.length === 0) {
-        console.log('No booking data available, using empty bookings list')
+        // console.log('No booking data available, using empty bookings list')
       }
 
       // Filter out cleared bookings
@@ -148,13 +148,13 @@ const WaiterTables = () => {
 
       setTables(tablesData)
       setBookings(bookingsData)
-      console.log('Final bookings loaded:', bookingsData.length)
+      // console.log('Final bookings loaded:', bookingsData.length)
 
       // Debug: Log all table statuses after setting state
       setTimeout(() => {
         tablesData.forEach(table => {
           const status = getTableStatus(table.id)
-          console.log(`Table ${table.number} status:`, status.status, 'Booking:', status.booking?.id)
+          // console.log(`Table ${table.number} status:`, status.status, 'Booking:', status.booking?.id)
         })
       }, 100)
 
@@ -182,20 +182,20 @@ const WaiterTables = () => {
 
   const handleClearTable = async (tableId, bookingId) => {
     try {
-      console.log('Clearing table:', tableId, 'booking:', bookingId)
+      // console.log('Clearing table:', tableId, 'booking:', bookingId)
 
       // Add booking to cleared bookings list and save to localStorage
       if (bookingId) {
         const newClearedBookings = [...clearedBookings, bookingId]
         setClearedBookings(newClearedBookings)
         localStorage.setItem('clearedBookings', JSON.stringify(newClearedBookings))
-        console.log('Added booking to cleared list:', bookingId)
+        // console.log('Added booking to cleared list:', bookingId)
 
         // Dispatch custom event to notify customer dashboard
         window.dispatchEvent(new CustomEvent('tableCleared', {
           detail: { bookingId: bookingId }
         }))
-        console.log('Dispatched tableCleared event for booking:', bookingId)
+        // console.log('Dispatched tableCleared event for booking:', bookingId)
       }
 
       // Show success toast immediately
@@ -211,7 +211,7 @@ const WaiterTables = () => {
         }
       }, 3000)
 
-      console.log('Table cleared and saved to localStorage')
+      // console.log('Table cleared and saved to localStorage')
     } catch (error) {
       console.error('Failed to clear table:', error)
 
@@ -274,7 +274,7 @@ const WaiterTables = () => {
         userId: authService.getCurrentUser()?.id // Use current user ID
       }
 
-      console.log('Creating booking with data:', bookingServiceData)
+      // console.log('Creating booking with data:', bookingServiceData)
 
       // Use bookingService which handles authentication properly (same as customer)
       await bookingService.createBooking(bookingServiceData)
@@ -323,9 +323,9 @@ const WaiterTables = () => {
       const now = new Date()
       const bookingDate = new Date(tableBooking.timeSlot || tableBooking.bookingDate || tableBooking.createdAt)
 
-      console.log(`Table ${tableNumber} has booking:`, tableBooking)
-      console.log(`Booking date:`, bookingDate, `Current time:`, now)
-      console.log(`Booking status:`, tableBooking.status)
+      // console.log(`Table ${tableNumber} has booking:`, tableBooking)
+      // console.log(`Booking date:`, bookingDate, `Current time:`, now)
+      // console.log(`Booking status:`, tableBooking.status)
 
       // Check if booking is in active state
       const isActiveBooking = tableBooking.status === 'OCCUPIED' ||
@@ -365,11 +365,11 @@ const WaiterTables = () => {
         const bookingEndTime = new Date(bookingDate)
         bookingEndTime.setHours(slotRange.end, 0, 0, 0)
 
-        console.log(`Time slot: ${timeSlot}, Start: ${bookingStartTime}, End: ${bookingEndTime}, Now: ${now}`)
+        // console.log(`Time slot: ${timeSlot}, Start: ${bookingStartTime}, End: ${bookingEndTime}, Now: ${now}`)
 
         // If current time is before booking time slot, show as RESERVED
         if (now < bookingStartTime) {
-          console.log(`Table ${tableNumber} is RESERVED (booking for later today)`)
+          // console.log(`Table ${tableNumber} is RESERVED (booking for later today)`)
           return {
             status: 'RESERVED',
             booking: tableBooking,
@@ -380,7 +380,7 @@ const WaiterTables = () => {
 
         // If current time is within booking time slot, show as OCCUPIED
         if (now >= bookingStartTime && now < bookingEndTime) {
-          console.log(`Table ${tableNumber} is OCCUPIED (booking time is now)`)
+          // console.log(`Table ${tableNumber} is OCCUPIED (booking time is now)`)
           return {
             status: 'OCCUPIED',
             booking: tableBooking,
@@ -390,13 +390,13 @@ const WaiterTables = () => {
         }
 
         // If current time is after booking time slot but still today, table is AVAILABLE
-        console.log(`Table ${tableNumber} booking time has passed, table is available`)
+        // console.log(`Table ${tableNumber} booking time has passed, table is available`)
       } else {
-        console.log(`Table ${tableNumber} booking is not active or not for today`)
+        // console.log(`Table ${tableNumber} booking is not active or not for today`)
       }
     }
 
-    console.log(`Table ${tableNumber} is available`)
+    // console.log(`Table ${tableNumber} is available`)
     return {
       status: 'AVAILABLE',
       booking: null,

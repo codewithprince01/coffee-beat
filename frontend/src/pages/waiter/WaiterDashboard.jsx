@@ -52,7 +52,7 @@ export const WaiterDashboard = () => {
   // Re-apply local status changes when localStorage arrays change
   useEffect(() => {
     if (bookings.length > 0) {
-      console.log('Re-applying local status changes due to localStorage update')
+      // console.log('Re-applying local status changes due to localStorage update')
       setBookings(prevBookings =>
         prevBookings.map(booking => {
           if (cancelledBookings.includes(booking.id)) {
@@ -69,12 +69,12 @@ export const WaiterDashboard = () => {
 
   const fetchData = async () => {
     try {
-      console.log('Fetching waiter dashboard data...')
+      // console.log('Fetching waiter dashboard data...')
       setLoading(true)
 
       // Check authentication token
       const token = authService.getAdminToken()
-      console.log('Token available:', !!token)
+      // console.log('Token available:', !!token)
       if (!token) {
         console.error('No authentication token found!')
         setLoading(false)
@@ -86,16 +86,16 @@ export const WaiterDashboard = () => {
 
       try {
         // Fetch orders using the service
-        console.log('Fetching orders...')
+        // console.log('Fetching orders...')
         const ordersResponse = await orderService.getAllOrders({ size: 100 })
         ordersData = ordersResponse.content || ordersResponse || []
-        console.log('Orders fetched:', ordersData.length)
+        // console.log('Orders fetched:', ordersData.length)
 
         // Fetch bookings using the service
-        console.log('Fetching bookings...')
+        // console.log('Fetching bookings...')
         const bookingsResponse = await bookingService.getAllBookings({ size: 100, page: 0 })
         bookingsData = bookingsResponse.content || bookingsResponse || []
-        console.log('Bookings fetched:', bookingsData.length)
+        // console.log('Bookings fetched:', bookingsData.length)
 
         // Process orders to add product names and customer names
         ordersData = ordersData.map(order => {
@@ -156,7 +156,7 @@ export const WaiterDashboard = () => {
 
       setOrders(ordersData)
       setBookings(bookingsData)
-      console.log('Waiter dashboard data set:', { orders: ordersData.length, bookings: bookingsData.length })
+      // console.log('Waiter dashboard data set:', { orders: ordersData.length, bookings: bookingsData.length })
 
     } catch (error) {
       console.error('Failed to fetch waiter dashboard data:', error)
@@ -168,7 +168,7 @@ export const WaiterDashboard = () => {
 
   const fetchOrders = async () => {
     try {
-      console.log('Fetching waiter orders...')
+      // console.log('Fetching waiter orders...')
 
       const token = authService.getAdminToken()
 
@@ -223,7 +223,7 @@ export const WaiterDashboard = () => {
         })
 
         setOrders(ordersData)
-        console.log('Waiter orders fetched:', ordersData.length)
+        // console.log('Waiter orders fetched:', ordersData.length)
       } else {
         throw new Error(`HTTP ${response.status}`)
       }
@@ -241,11 +241,11 @@ export const WaiterDashboard = () => {
 
   const fetchBookings = async () => {
     try {
-      console.log('Fetching bookings using bookingService...')
+      // console.log('Fetching bookings using bookingService...')
 
       // Use bookingService.getAllBookings() like customer dashboard
       const bookingsData = await bookingService.getAllBookings()
-      console.log('Bookings fetched from bookingService:', bookingsData)
+      // console.log('Bookings fetched from bookingService:', bookingsData)
 
       // Filter out cancelled and completed bookings
       const filteredBookings = bookingsData.filter(booking => {
@@ -254,12 +254,12 @@ export const WaiterDashboard = () => {
         return !isCancelled && !isCompleted
       })
 
-      console.log('Bookings after filtering:', filteredBookings.length)
+      // console.log('Bookings after filtering:', filteredBookings.length)
       setBookings(filteredBookings)
 
     } catch (error) {
       console.error('Failed to fetch bookings:', error)
-      console.log('Falling back to orders API for booking data...')
+      // console.log('Falling back to orders API for booking data...')
 
       // Fallback to orders API if bookingService fails
       try {
@@ -274,7 +274,7 @@ export const WaiterDashboard = () => {
         if (ordersResponse.ok) {
           const ordersJson = await ordersResponse.json()
           const ordersData = ordersJson.content || ordersJson || []
-          console.log('Orders fetched, extracting booking data:', ordersData.length)
+          // console.log('Orders fetched, extracting booking data:', ordersData.length)
 
           // Extract booking information from dine-in orders
           const bookingsFromOrders = ordersData
@@ -295,7 +295,7 @@ export const WaiterDashboard = () => {
               specialRequests: order.specialInstructions || 'Table booking'
             }))
 
-          console.log('Bookings extracted from orders:', bookingsFromOrders.length)
+          // console.log('Bookings extracted from orders:', bookingsFromOrders.length)
           setBookings(bookingsFromOrders)
         }
       } catch (fallbackError) {
@@ -342,12 +342,12 @@ export const WaiterDashboard = () => {
 
   const updateBookingStatus = async (bookingId, action) => {
     try {
-      console.log(`Updating booking ${bookingId} with action: ${action}`)
+      // console.log(`Updating booking ${bookingId} with action: ${action}`)
 
       if (action === 'complete') {
         // Update booking status locally to COMPLETED and save to localStorage
         const newCompletedBookings = [...completedBookings, bookingId]
-        console.log('Adding to completed bookings:', newCompletedBookings)
+        // console.log('Adding to completed bookings:', newCompletedBookings)
         setCompletedBookings(newCompletedBookings)
         localStorage.setItem('completedBookings', JSON.stringify(newCompletedBookings))
 
@@ -362,7 +362,7 @@ export const WaiterDashboard = () => {
       } else if (action === 'cancel') {
         // Update booking status locally to CANCELLED and save to localStorage
         const newCancelledBookings = [...cancelledBookings, bookingId]
-        console.log('Adding to cancelled bookings:', newCancelledBookings)
+        // console.log('Adding to cancelled bookings:', newCancelledBookings)
         setCancelledBookings(newCancelledBookings)
         localStorage.setItem('cancelledBookings', JSON.stringify(newCancelledBookings))
 
